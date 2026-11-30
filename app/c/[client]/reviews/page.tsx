@@ -378,15 +378,21 @@ function LaunchSheet({ data, lang, call, initialDue, onClose, onDone, onSettings
   const L = (en: string, sp: string) => (es ? sp : en);
   const s = data.settings;
   const openIds = new Set(data.reviews.filter((r) => r.status === "open" && r.kind !== "pip").map((r) => r.personId));
-  const why = (p: ListData["people"][number]) => (!p.managerEmail ? L("No manager on the roster", "Sin gerente") : openIds.has(p.id) ? L("Already has a review open", "Ya tiene una evaluación abierta") : "");
+  // skip people who haven't been here long enough by the due date (their new hire review covers them)
+  const [skipNew, setSkipNew] = useState(false);
+  const [newMonths, setNewMonths] = useState(6);
+  const in30x = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  const [due, setDue] = useState(initialDue && initialDue > new Date().toISOString().slice(0, 10) ? initialDue : in30x);
+  const cutoff = (() => { const d = new Date(`${due}T12:00:00`); d.setMonth(d.getMonth() - newMonths); return d.toISOString().slice(0, 10); })();
+  const isNew = (p: ListData["people"][number]) => skipNew && !!p.hireDate && p.hireDate > cutoff;
+  const why = (p: ListData["people"][number]) => (!p.managerEmail ? L("No manager on the roster", "Sin gerente") : openIds.has(p.id) ? L("Already has a review open", "Ya tiene una evaluación abierta") : isNew(p) ? L(`Hired ${fmtDay(p.hireDate!, "en")}`, `Contratado ${fmtDay(p.hireDate!, "es")}`) : "");
+  const newCount = data.people.filter((p) => p.managerEmail && !openIds.has(p.id) && isNew(p)).length;
   const eligible = data.people.filter((p) => !why(p));
   const [q, setQ] = useState("");
   const [group, setGroup] = useState("");
   const [picked, setPicked] = useState<Set<string>>(() => new Set(eligible.map((p) => p.id)));
   const reviewTemplates = templatesFor(s).filter((x) => x.kind === "review" && x.on);
   const [template, setTemplate] = useState(s.template);
-  const in30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
-  const [due, setDue] = useState(initialDue && initialDue > new Date().toISOString().slice(0, 10) ? initialDue : in30);
   const [self, setSelf] = useState<"before" | "now" | "skip">("before");
   const [notify, setNotify] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -442,6 +448,16 @@ function LaunchSheet({ data, lang, call, initialDue, onClose, onDone, onSettings
           </select>
         )}
       </div>
+      <div className="pf-launch-new">
+        <label className="row small" style={{ gap: 8, alignItems: "center" }}>
+          <input type="checkbox" checked={skipNew} onChange={(e) => setSkipNew(e.target.checked)} />
+          {L("Skip people employed less than", "Omitir a quienes llevan menos de")}
+          <select className="f" value={newMonths} onChange={(e) => setNewMonths(Number(e.target.value))} aria-label={L("Months", "Meses")} style={{ width: "auto", padding: "4px 8px", minHeight: 32 }}>
+            {[3, 6, 9, 12].map((m) => <option key={m} value={m}>{L(`${m} months`, `${m} meses`)}</option>)}
+          </select>
+        </label>
+        {skipNew && <span className="tiny muted">{newCount ? L(`${newCount} skipped: hired after ${fmtDay(cutoff, "en")} (${newMonths} months before the due date).`, `${newCount} omitidos: contratados después del ${fmtDay(cutoff, "es")}.`) : L("Nobody is that new.", "Nadie es tan nuevo.")}</span>}
+      </div>
       <div className="pf-launch-list">
         <label className="pf-launch-row all">
           <input type="checkbox" checked={allOn} onChange={(e) => setAll(e.target.checked)} />
@@ -496,7 +512,7 @@ function LaunchSheet({ data, lang, call, initialDue, onClose, onDone, onSettings
 
       <button className="btn primary block" style={{ marginTop: 16 }} disabled={busy || !count} onClick={async () => {
         setBusy(true);
-        const r = await call({ action: "launch", personIds: [...picked], template, due, self, notify });
+        const r = await call({ action: "launch", personIds: [...picked].filter((id) => eligible.some((p) => p.id === id)), template, due, self, notify });
         setBusy(false);
         if (r.ok) setResult({ created: r.created, managers: r.managers, selfSent: r.selfSent, skipped: r.skipped ?? [], added: r.added ?? [] });
         else onDone(L("Couldn't launch. Try again.", "No se pudo lanzar."));
