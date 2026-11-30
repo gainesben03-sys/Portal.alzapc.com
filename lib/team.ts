@@ -247,6 +247,9 @@ function toMonthDay(v: string): string | undefined {
   if (!s) return undefined;
   let m = /^(\d{1,2})[/.-](\d{1,2})$/.exec(s);
   if (m) return `${pad(+m[1])}-${pad(+m[2])}`;
+  // payroll exports often hide the year: "03/14/XXXX", "3/14/****", "03-14-0000". Keep month and day.
+  m = /^(\d{1,2})[/.-](\d{1,2})[/.-]([x*#?]{2,4}|0{2,4})$/i.exec(s);
+  if (m && +m[1] >= 1 && +m[1] <= 12 && +m[2] >= 1 && +m[2] <= 31) return `${pad(+m[1])}-${pad(+m[2])}`;
   const iso = toIsoDate(s);
   if (iso) return iso.slice(5);
   const d = new Date(`${s} 2000`);
