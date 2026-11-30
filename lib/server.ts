@@ -1,6 +1,6 @@
 // Server-only helpers for API routes.
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
-import { maybeHold } from "./outboxserver";
+import { holdAllNow, maybeHold } from "./outboxserver";
 
 /** Accepts the project URL in any common form and returns https://<ref>.supabase.co */
 export function cleanSupabaseUrl(raw?: string): string | undefined {
@@ -119,7 +119,8 @@ export async function sendEmail(opts: MailOpts): Promise<{ ok: boolean; reason?:
       const held = await maybeHold(admin(), opts);
       if (held) return held;
     } catch {
-      // if the Outbox can't be checked, send as normal
+      // if the Outbox can't be checked: hold-everything on means nothing goes out; otherwise send as normal
+      if (holdAllNow()) return { ok: false, reason: "held_outbox_unavailable" };
     }
   }
   return deliver(opts);

@@ -176,7 +176,7 @@ export function answerEmail(x: Ctx, r: TrainingRecord, q: string, a: string) {
 
 export async function send(x: Ctx, to: string | undefined, m: { subject: string; html: string; text: string }) {
   if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { ok: false, reason: "no_email" };
-  return sendEmail({ to: [to], subject: m.subject, html: m.html, text: m.text, ...x.sender });
+  return sendEmail({ to: [to], subject: m.subject, html: m.html, text: m.text, ...x.sender, clientId: x.clientId });
 }
 
 /** Who gets HR copies and questions: the admins picked in settings, or HR if none. */

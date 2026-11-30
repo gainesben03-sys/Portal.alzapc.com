@@ -67,6 +67,13 @@ export function OutboxView({ viewer, names, toast, readOnly }: { viewer: Viewer;
     toast(on ? "One daily summary" : "Each as it happens");
   };
 
+  const setHoldAll = async (on: boolean) => {
+    const r = await outboxApi.holdAll(on);
+    if (!r.ok) return toast("Couldn't save that.");
+    setData((d) => (d ? { ...d, holdAll: on } : d));
+    toast(on ? "Holding every email" : "Back to each company's setting");
+  };
+
   if (err === "setup") return <div className="card small muted section">Almost ready. Run supabase/025_outbox.sql once in Supabase, then refresh.</div>;
   if (err) return <div className="card small muted section">Couldn&apos;t load the Outbox. Try again in a moment.</div>;
   if (!data) return <p className="small muted section">Loading…</p>;
@@ -83,14 +90,33 @@ export function OutboxView({ viewer, names, toast, readOnly }: { viewer: Viewer;
         <div>
           <h1>Outbox</h1>
           <p className="muted" style={{ marginTop: 6 }}>
-            {one ? (one.mode === "off" ? "Emails are going out automatically. Turn on holding to approve them first." : `${MODE_LABEL[one.mode].title}. Nothing here goes out until you send it.`) : anyOn ? "Emails waiting for your OK. Nothing here goes out until you send it." : "No company is holding emails right now."}
+            {data.holdAll !== false ? "Every email waits here for your OK." : one ? (one.mode === "off" ? "Emails are going out automatically. Turn on holding to approve them first." : `${MODE_LABEL[one.mode].title}. Nothing here goes out until you send it.`) : anyOn ? "Emails waiting for your OK. Nothing here goes out until you send it." : "No company is holding emails right now."}
           </p>
         </div>
         {readOnly ? <span className="small muted">Preview: nothing can be sent or changed.</span> : <button className={`btn sm ${settings ? "primary" : ""}`} onClick={() => setSettings((v) => !v)}>{settings ? "Done" : "Settings"}</button>}
       </div>
 
+      {viewer.advisor && data.holdAll !== false && (
+        <div className="ob-holdall card section">
+          <b>Every email is on hold, for every company.</b>
+          <span className="small muted">Nothing goes to employees or managers until you send it from here. Sign-in links and People Hub invites still go right away.</span>
+        </div>
+      )}
+
       {settings && (
         <div className="card section ob-settings">
+          {viewer.advisor && (
+            <div className="ob-set-row">
+              <div>
+                <b>Hold every email</b>
+                <p className="small muted">For every company, whatever its own setting. Use it while you're getting set up.</p>
+              </div>
+              <div className="dc-seg">
+                <button className={data.holdAll !== false ? "on" : ""} onClick={() => setHoldAll(true)}>On</button>
+                <button className={data.holdAll === false ? "on" : ""} onClick={() => setHoldAll(false)}>Off</button>
+              </div>
+            </div>
+          )}
           {viewer.advisor && (
             <div className="ob-set-row">
               <div>

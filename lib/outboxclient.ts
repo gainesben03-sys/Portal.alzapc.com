@@ -13,6 +13,7 @@ export interface OutList {
   history: OutRow[];
   companies: { id: string; name: string; mode: OutboxMode }[];
   benDigest?: boolean;
+  holdAll?: boolean;
 }
 type Res<T = object> = ({ ok: true } & T) | { ok: false; reason: string };
 
@@ -27,7 +28,7 @@ async function post<T>(body: object): Promise<Res<T>> {
 
 // ---------- demo ----------
 const KEY = "alza-demo-outbox-v1";
-interface Demo { mails: OutMail[]; modes: Record<string, OutboxMode>; benDigest: boolean }
+interface Demo { mails: OutMail[]; modes: Record<string, OutboxMode>; benDigest: boolean; holdAll?: boolean }
 const ago = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 
 const mailHtml = (company: string, accent: string, title: string, paras: string[], button?: string) =>
@@ -105,6 +106,7 @@ export const outboxApi = {
       history: scoped.filter((m) => m.status === "sent" || m.status === "skipped").filter((m) => may(v, m)).map(toRow),
       companies: names.filter((c) => v.advisor || c.id === v.clientId).map((c) => ({ ...c, mode: d.modes[c.id] ?? "off" })),
       benDigest: v.advisor ? d.benDigest : undefined,
+      holdAll: d.holdAll !== false,
     };
   },
   async view(v: Viewer, id: string): Promise<Res<{ mail: OutRow & { text: string } }>> {
@@ -134,6 +136,13 @@ export const outboxApi = {
     d.benDigest = on;
     store(d);
     return { ok: true, benDigest: on };
+  },
+  async holdAll(on: boolean): Promise<Res<{ holdAll: boolean }>> {
+    if (LIVE) return post({ action: "holdAll", on });
+    const d = load();
+    d.holdAll = on;
+    store(d);
+    return { ok: true, holdAll: on };
   },
 };
 

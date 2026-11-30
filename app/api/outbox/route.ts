@@ -71,6 +71,7 @@ export async function POST(req: Request) {
       history: (histR ?? []).map(toMail).filter(mayAct).map(row),
       companies,
       benDigest: who.advisor ? !!set.benDigest : undefined,
+      holdAll: set.holdAll !== false,
     });
   }
 
@@ -97,6 +98,14 @@ export async function POST(req: Request) {
     const set = await readSettings(db);
     const ok = await writeSettings(db, { ...set, modes: { ...(set.modes ?? {}), [clientId]: mode } });
     return json({ ok, mode });
+  }
+
+  if (action === "holdAll") {
+    if (!who.advisor) return json({ ok: false, reason: "forbidden" }, 403);
+    const set = await readSettings(db);
+    const on = !!b.on;
+    const ok = await writeSettings(db, { ...set, holdAll: on });
+    return json({ ok, holdAll: on });
   }
 
   if (action === "digest") {

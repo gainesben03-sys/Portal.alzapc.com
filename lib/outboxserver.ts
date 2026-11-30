@@ -12,7 +12,7 @@ export const runAutomatic = <T>(fn: () => Promise<T>) => ctx.run({ auto: true },
 export const isAutomatic = () => !!ctx.getStore()?.auto;
 
 // small caches so a run of emails doesn't hit the database every time
-let cache: { at: number; clients: Map<string, { mode: string }>; advisors: Set<string>; benDigest: boolean; ready: boolean } | null = null;
+let cache: { at: number; clients: Map<string, { mode: string }>; advisors: Set<string>; benDigest: boolean; holdAll: boolean; ready: boolean } | null = null;
 async function facts(db: DB) {
   if (cache && Date.now() - cache.at < 60_000) return cache;
   const [cl, adv, st, probe] = await Promise.all([
@@ -26,13 +26,17 @@ async function facts(db: DB) {
   for (const c of cl.data ?? []) clients.set(String(c.id), { mode: outboxMode(set.modes?.[String(c.id)]) });
   const advisors = new Set<string>([...(adv.data ?? []).map((a) => String(a.email).toLowerCase()), ...(process.env.NOTIFY_TO ? [process.env.NOTIFY_TO.toLowerCase()] : [])]);
   const benDigest = !!set.benDigest;
-  cache = { at: Date.now(), clients, advisors, benDigest, ready: !probe.error };
+  // Hold every email, every company, until HR turns it off. On unless it was explicitly turned off (or the setting can't be read).
+  const holdAll = st.error ? true : set.holdAll !== false;
+  cache = { at: Date.now(), clients, advisors, benDigest, holdAll, ready: !probe.error };
   return cache;
 }
 export const clearOutboxCache = () => { cache = null; };
 
 /** Kept in app_settings (key "outbox"), not the company config, so console saves never overwrite it. */
-export interface OutboxSettings { benDigest?: boolean; modes?: Record<string, OutboxMode> }
+export interface OutboxSettings { benDigest?: boolean; holdAll?: boolean; modes?: Record<string, OutboxMode> }
+/** Last known "hold everything" switch, for when the database can't be reached. Safe default: hold. */
+export const holdAllNow = () => cache?.holdAll ?? true;
 export async function readSettings(db: DB): Promise<OutboxSettings> {
   const { data } = await db.from("app_settings").select("data").eq("key", "outbox").maybeSingle();
   return (data?.data ?? {}) as OutboxSettings;
@@ -64,10 +68,13 @@ const SENSITIVE = /\/(leave|hub\/ask\/document)\b|leave case|leave of absence|im
  * Keep the email instead of sending it, when the company's Outbox setting says so,
  * or when it's a note to HR and he asked for one daily summary. Returns null to send now.
  */
-export async function maybeHold(db: DB, o: MailOpts): Promise<{ ok: true; id: string; held: true } | null> {
+export async function maybeHold(db: DB, o: MailOpts): Promise<{ ok: true; id: string; held: true } | { ok: false; reason: string } | null> {
   if (/^\[Test\]/.test(o.subject)) return null; // test sends go to the person who asked, right away
   const f = await facts(db);
-  if (!f.ready) return null;
+  const to0 = o.to.map((e) => e.toLowerCase());
+  const toBen0 = to0.length > 0 && to0.every((e) => f.advisors.has(e));
+  // with everything on hold, an email that can't be kept for approval doesn't go out at all
+  if (!f.ready) return f.holdAll && !toBen0 ? { ok: false, reason: "held_outbox_not_set_up" } : null;
   const to = o.to.map((e) => e.toLowerCase());
   const sensitive = !!o.sensitive || SENSITIVE.test(`${o.subject} ${o.html ?? o.text}`);
   const toBen = to.length > 0 && to.every((e) => f.advisors.has(e));
@@ -78,7 +85,7 @@ export async function maybeHold(db: DB, o: MailOpts): Promise<{ ok: true; id: st
   } else {
     clientId = await clientOf(db, o, f.clients);
     const mode = clientId ? f.clients.get(clientId)?.mode : "off";
-    if (mode === "all" || (mode === "auto" && isAutomatic())) status = "held";
+    if (f.holdAll || mode === "all" || (mode === "auto" && isAutomatic())) status = "held";
   }
   if (!status) return null;
   const now = new Date().toISOString();
@@ -91,7 +98,7 @@ export async function maybeHold(db: DB, o: MailOpts): Promise<{ ok: true; id: st
   };
   const { id: _i, clientId: _c, ...data } = mail; // eslint-disable-line @typescript-eslint/no-unused-vars
   const { error } = await db.from("outbox").insert({ id, client_id: clientId, status, data });
-  if (error) return null; // never lose an email: if it can't be kept, it goes out
+  if (error) return f.holdAll && status === "held" ? { ok: false, reason: "held_not_saved" } : null; // normally: never lose an email, send it
   return { ok: true, id, held: true };
 }
 
