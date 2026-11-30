@@ -84,7 +84,7 @@ export async function maybeHold(db: DB, o: MailOpts): Promise<{ ok: true; id: st
     if (f.benDigest && !sensitive) status = "digest"; // write-ups and leave still come right away
   } else {
     clientId = await clientOf(db, o, f.clients);
-    const mode = clientId ? f.clients.get(clientId)?.mode : "off";
+    const mode = clientId ? f.clients.get(clientId)?.mode ?? "all" : "all"; // unknown company: hold it
     if (f.holdAll || mode === "all" || (mode === "auto" && isAutomatic())) status = "held";
   }
   if (!status) return null;

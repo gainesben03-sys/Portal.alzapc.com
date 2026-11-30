@@ -7,7 +7,8 @@ export const MODE_LABEL: Record<OutboxMode, { title: string; blurb: string }> = 
   auto: { title: "Hold automatic emails", blurb: "Reminders, welcome emails, celebrations and other emails the People Hub sends on its own wait for your OK. Emails someone sends by clicking a button still go right away." },
   all: { title: "Hold everything", blurb: "Every email waits for your OK, except sign-in codes and People Hub invites." },
 };
-export const outboxMode = (m?: string): OutboxMode => (m === "auto" || m === "all" ? m : "off");
+// A company HR hasn't set yet holds everything. Emails only go out on their own once HR picks "Send automatically".
+export const outboxMode = (m?: string): OutboxMode => (m === "auto" || m === "off" ? m : "all");
 
 export type Audience = "employee" | "leader" | "ben";
 export type OutStatus = "held" | "sent" | "skipped" | "failed" | "digest";
