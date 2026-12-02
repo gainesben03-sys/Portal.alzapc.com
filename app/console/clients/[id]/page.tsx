@@ -335,6 +335,29 @@ export default function ClientSetup() {
                 <span className="gr-dot" />
               </div>
             </section>
+            <section className="card">
+              <h2 className="set-card-h">Send emails as</h2>
+              {(() => {
+                const cos = (cfg.onboarding?.companies ?? []).filter((c) => c.name.trim());
+                if (!cos.length) return (
+                  <>
+                    <p className="small muted" style={{ margin: "6px 0 10px" }}>Every email goes out as {client.name}. To send as a sister company (its name, logo and HR contact), add it first.</p>
+                    <button className="btn sm" onClick={() => setEmailsOpen(true)}>Add a sister company</button>
+                  </>
+                );
+                return (
+                  <>
+                    <label className="f" style={{ marginTop: 6 }}>
+                      <select className="f" value={cfg.onboarding?.sendAs ?? ""} onChange={(e) => set({ onboarding: { ...cfg.onboarding, sendAs: e.target.value || undefined } as typeof cfg.onboarding })}>
+                        <option value="">{client.name}</option>
+                        {cos.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      </select>
+                    </label>
+                    <p className="tiny muted" style={{ margin: "8px 0 0" }}>Reviews, training, reminders, shoutouts and welcome emails use this company&apos;s name, logo, color and HR contact. <button className="linklike tiny" onClick={() => setEmailsOpen(true)}>Edit sister companies</button></p>
+                  </>
+                );
+              })()}
+            </section>
           </div>
         )}
 
