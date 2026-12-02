@@ -3842,3 +3842,24 @@ body:has(.dt-card.top) { padding-top: 150px; }
 .st-h { font-family: Georgia, serif; font-size: 25px !important; line-height: 31px !important; margin-top: 22px !important; }
 .st-cta { all: unset; cursor: pointer; display: inline-block; margin-top: 4px; padding: 13px 24px; border-radius: 6px; color: #FFFFFF; font-family: Arial, sans-serif; font-size: 15px; font-weight: 700; }
 .st-foot { text-align: center; margin: 16px 0 0; font-family: Arial, sans-serif; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #6B645E; }
+/* Voice coach in dark mode: no white cards with light text */
+:root[data-theme="dark"] .rc { background: var(--bg); }
+:root[data-theme="dark"] .rc-bar { background: var(--bg); }
+:root[data-theme="dark"] .rc-msg.coach,
+:root[data-theme="dark"] .rc-live,
+:root[data-theme="dark"] .rc-draft,
+:root[data-theme="dark"] .rc-input { background: var(--card); color: var(--ink); border-color: var(--line); }
+:root[data-theme="dark"] .rc-input::placeholder { color: var(--muted); }
+:root[data-theme="dark"] .rc-msg.coach.muted { color: var(--muted); }
+:root[data-theme="dark"] .rc-msg.flag,
+:root[data-theme="dark"] .rc-gapnote,
+:root[data-theme="dark"] .rc-gap { background: var(--amber-bg); color: #f6d9a8; border-color: #6b5228; }
+:root[data-theme="dark"] .rc-used { background: var(--green-bg); color: var(--ink); }
+:root[data-theme="dark"] .rc-sec h3 { color: #e2c48f; }
+:root[data-theme="dark"] .rc-sec [contenteditable]:focus { background: var(--soft2); box-shadow: 0 0 0 2px #6b5228; }
+:root[data-theme="dark"] .rc-dot { background: #4a5568; }
+:root[data-theme="dark"] .rc-dot.on, :root[data-theme="dark"] .rc-mic.on { background: #d0574d; }
+:root[data-theme="dark"] .rc-progress i { background: var(--track); }
+:root[data-theme="dark"] .rc-msg.me { background: color-mix(in srgb, var(--accent2, #b8924f) 24%, var(--card)); color: var(--ink); border: 1px solid color-mix(in srgb, var(--accent2, #b8924f) 50%, transparent); }
+:root[data-theme="dark"] .rc-mic:not(.on) { background: var(--accent2, #b8924f); color: #0d1a2e; }
+:root[data-theme="dark"] .rc-progress i.done { background: var(--accent2, #b8924f); }
