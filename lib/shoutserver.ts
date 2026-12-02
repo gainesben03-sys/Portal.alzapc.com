@@ -5,7 +5,7 @@ import { claude, parseJson } from "./ai";
 import type { ClientConfig } from "./modules";
 import { advisorEmails, pushTo } from "./push";
 import { CelebrateKind, celebrateSender, fillCelebrate, RecognitionSettings, shortName, Shoutout, ShoutChannel, templateFor } from "./recognition";
-import { emailLogoUrl } from "./brand";
+import { emailLogoUrl, accountBrand } from "./brand";
 import { funFact } from "./onthisday";
 import type { Challenge } from "./challenges";
 import { checkGoals } from "./challengeserver";
@@ -122,7 +122,7 @@ export async function createShout(
   return s;
 }
 
-const brandFor = (c: ShoutClient, site: string): Brand => ({ company: c.name, accent: c.config.accent || "#19283c", logoUrl: emailLogoUrl(c.id, c.config.logo, c.config.logoEmail, site) });
+const brandFor = (c: ShoutClient, site: string): Brand => (accountBrand(c.id, c.name, c.config, site));
 export const optOutUrl = (site: string, clientId: string, personId: string) => `${site}/api/celebrate/optout?c=${encodeURIComponent(clientId)}&p=${encodeURIComponent(personId)}&k=${optOutKey(clientId, personId)}`;
 const OPT_LABEL = "Rather not have your birthday and work anniversary celebrated?";
 

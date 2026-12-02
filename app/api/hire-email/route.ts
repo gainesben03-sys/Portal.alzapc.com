@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { withPage } from "@/lib/experience";
 import { firstDayEmail, forCompany, Hire, hireCompany, onboardingFor, senderFor, welcomeEmail } from "@/lib/hires";
 import { ClientConfig } from "@/lib/modules";
-import { emailLogoUrl } from "@/lib/brand";
+import { accountBrand, emailLogoUrl } from "@/lib/brand";
 import { admin, caller, sendEmail, SERVER_LIVE, siteUrl } from "@/lib/server";
 
 export async function POST(req: Request) {
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
   const cfg = (client.config ?? {}) as ClientConfig;
   const s0 = onboardingFor(cfg.onboarding);
   const co = hireCompany(hire, s0);
-  const { s, brand } = forCompany(hire, s0, { company: client.name, accent: cfg.accent || "#19283c", logoUrl: emailLogoUrl(row.client_id, cfg.logo, cfg.logoEmail, siteUrl(req)) }, co ? emailLogoUrl(row.client_id, co.logo, co.logoEmail, siteUrl(req), co.id) : undefined);
+  const { s, brand } = forCompany(hire, s0, accountBrand(row.client_id, client.name, cfg, siteUrl(req)), co ? emailLogoUrl(row.client_id, co.logo, co.logoEmail, siteUrl(req), co.id) : undefined);
   const to = b.test ? me.email : (hire.personalEmail || "").trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return NextResponse.json({ sent: false, reason: "no_email" });
   const hp = b.test ? hire : withPage(hire, s0.experience);

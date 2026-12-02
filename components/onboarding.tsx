@@ -72,6 +72,18 @@ export function OnboardingSettingsCard({ value, onChange, clientName }: { value?
           <p className="tiny muted full" style={{ margin: "4px 0 0" }}>Replies go to the HR email above, not this address. Leave blank to use {suggestBox(clientName) || "the People Hub address"}{suggestBox(clientName) ? `@${domain}` : ""}.</p>
         </fieldset>
         <Companies list={value?.companies ?? []} clientName={clientName} onChange={(companies) => set("companies", companies.length ? companies : (undefined as never))} />
+        {(value?.companies ?? []).some((c) => c.name.trim()) && (
+          <fieldset>
+            <legend className="full">Send every email as</legend>
+            <label className="f full">
+              <select className="f" value={value?.sendAs ?? ""} onChange={(e) => set("sendAs", (e.target.value || undefined) as never)}>
+                <option value="">{clientName || "This account"}</option>
+                {(value?.companies ?? []).filter((c) => c.name.trim()).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+            <p className="tiny muted full" style={{ margin: "4px 0 0" }}>Reviews, training, shoutouts, reminders and every other email use this company&apos;s name, logo, color, HR contact and sender address. A new hire with their own company picked still gets that company&apos;s emails.</p>
+          </fieldset>
+        )}
         <fieldset>
           <legend className="full">What the emails say</legend>
           <div className="full">{txt("benefitsNote", "Benefits line", undefined, true)}</div>

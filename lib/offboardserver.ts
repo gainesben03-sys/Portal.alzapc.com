@@ -1,5 +1,5 @@
 // Server-only offboarding helpers: the goodbye email and taking someone off the roster.
-import { emailLogoUrl } from "./brand";
+import { emailLogoUrl, accountBrand } from "./brand";
 import { onboardingFor, senderFor } from "./hires";
 import type { ClientConfig } from "./modules";
 import { Departure, goodbyeEmail, newToken, offboardFor } from "./offboard";
@@ -16,7 +16,7 @@ export async function sendGoodbye(db: ReturnType<typeof admin>, site: string, cl
   const to = opts.test || (d.personalEmail || d.workEmail || "").trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(to)) return { ok: false, reason: "no_email" };
   const survey = o.survey ? d.survey ?? { token: newToken() } : undefined;
-  const brand = { company: cl.name, accent: cfg.accent || "#19283c", logoUrl: emailLogoUrl(clientId, cfg.logo, cfg.logoEmail, site) };
+  const brand = accountBrand(clientId, cl.name, cfg, site);
   const m = goodbyeEmail(d, o, s, brand, survey ? `${site}/exit/${survey.token}` : undefined);
   const r = await sendEmail({ to: [to], subject: opts.test ? `[Test] ${m.subject}` : m.subject, html: m.html, text: m.text, ...senderFor(s, cl.name) });
   if (!r.ok) return { ok: false, reason: r.reason ?? "send" };

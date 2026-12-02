@@ -4,7 +4,7 @@
 import { createHash, randomBytes } from "crypto";
 import { PDFDocument, PDFFont, rgb, StandardFonts } from "pdf-lib";
 import { SupabaseClient } from "@supabase/supabase-js";
-import { emailLogoUrl } from "./brand";
+import { emailLogoUrl, accountBrand } from "./brand";
 import { Client, Person } from "./data";
 import { Brand, forCompany, Hire, hireCompany, onboardingFor, OnboardingSettings, senderFor } from "./hires";
 import { ClientConfig } from "./modules";
@@ -58,7 +58,7 @@ export async function loadClient(db: SupabaseClient, clientId: string, base: str
   const client: Client = { id: c.id, name: c.name, accent: cfg.accent || "#19283c", logo: cfg.logo, pilot: !!c.pilot, engagement: c.engagement ?? "", escalation, contacts: users };
   const fullCfg: ClientConfig = { ...cfg, users: users.map((u) => ({ ...u, access: u.access as "exec" })), codes: [] };
   const s: OnboardingSettings = onboardingFor(cfg.onboarding);
-  const brand: Brand = { company: c.name, accent: cfg.accent || "#19283c", logoUrl: emailLogoUrl(c.id, cfg.logo, cfg.logoEmail, base) };
+  const brand: Brand = accountBrand(c.id, c.name, cfg, base);
   return { client, cfg: fullCfg, s, brand, logo: cfg.logoEmail || cfg.logo, base, sender: senderFor(s, c.name) };
 }
 

@@ -1,6 +1,6 @@
 // Employee experience, server side: load a hire fresh, save changes on top of the latest copy, send its emails.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { emailLogoUrl } from "./brand";
+import { accountBrand, emailLogoUrl } from "./brand";
 import type { MailApp } from "./mailapp";
 import { buddyAskEmail, buddyIntroEmail, ExperienceSettings, HireXp, linkEmail, newToken } from "./experience";
 import { forCompany, Hire, hireCompany, onboardingFor, OnboardingSettings, senderFor } from "./hires";
@@ -40,7 +40,7 @@ export async function saveXp(c: XpCtx, change: (xp: HireXp, h: Hire) => HireXp, 
 
 export function brandAndSender(c: Pick<XpCtx, "clientId" | "h" | "company" | "cfg" | "s">) {
   const co = hireCompany(c.h, c.s);
-  const { s, brand } = forCompany(c.h, c.s, { company: c.company, accent: c.cfg.accent || "#19283c", logoUrl: emailLogoUrl(c.clientId, c.cfg.logo, c.cfg.logoEmail, PORTAL_URL) }, co ? emailLogoUrl(c.clientId, co.logo, co.logoEmail, PORTAL_URL, co.id) : undefined);
+  const { s, brand } = forCompany(c.h, c.s, accountBrand(c.clientId, c.company, c.cfg, PORTAL_URL), co ? emailLogoUrl(c.clientId, co.logo, co.logoEmail, PORTAL_URL, co.id) : undefined);
   return { brand, s, sender: senderFor(s, brand.company), hrEmail: (s.hrEmail || "").trim().toLowerCase() };
 }
 

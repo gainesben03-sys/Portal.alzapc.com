@@ -19,7 +19,7 @@ import { Candidate, ClientConfig, HuddleSettings, SharedFile } from "@/lib/modul
 import { pitchDeleteOn } from "@/lib/pitch";
 import { addDaysISO, type Brand, type OnboardingSettings, firstDayEmail, forCompany, Hire, hireCompany, listEmail, onboardingFor, senderFor, stageIndex, welcomeEmail } from "@/lib/hires";
 import { anniversary, cleanCell, nextYearly, TeamLog, TeamMember, teamFor, weekItems } from "@/lib/team";
-import { emailLogoUrl } from "@/lib/brand";
+import { emailLogoUrl, accountBrand } from "@/lib/brand";
 import { dueReminders, stepsFor } from "@/lib/tracker";
 import { introReviewEmail, introStyleOf, reviewOn, execHeadsUpEmail, execOn, mgrOn, mgrSignedEmail, mgrStageEmail, mgrStageSendDay, stagesFor, withPage, buddyNudgeDone, buddyOn, HireXp, introDay, introEmail, introOn, linkEmail, newToken, nudgeDay, nudgeEmail, nudgesFor, xpOn } from "@/lib/experience";
 import { buildManagerWeek, buildSnapshot, PeopleData, peopleItems } from "@/lib/peopleupdates";
@@ -238,7 +238,7 @@ async function daily(req: Request) {
     const h = { ...(row.data as Hire), id: row.id, clientId: row.client_id };
     const s0 = onboardingFor(cfg.onboarding);
     const co = hireCompany(h, s0);
-    const { s, brand } = forCompany(h, s0, { company: c.name, accent: cfg.accent || "#19283c", logoUrl: emailLogoUrl(c.id, cfg.logo, cfg.logoEmail, PORTAL_URL) }, co ? emailLogoUrl(c.id, co.logo, co.logoEmail, PORTAL_URL, co.id) : undefined);
+    const { s, brand } = forCompany(h, s0, accountBrand(c.id, c.name, cfg, PORTAL_URL), co ? emailLogoUrl(c.id, co.logo, co.logoEmail, PORTAL_URL, co.id) : undefined);
     const sender = senderFor(s, brand.company);
     if (!h.startDate) continue;
     const data = { ...(row.data as Hire) };
@@ -526,7 +526,7 @@ async function daily(req: Request) {
     for (const c of clientsR.data ?? []) {
       const cfg = (c.config ?? {}) as Partial<ClientConfig>;
       const s = onboardingFor(cfg.onboarding);
-      const brand = { company: c.name, accent: cfg.accent || "#19283c", logoUrl: emailLogoUrl(c.id, cfg.logo, cfg.logoEmail, PORTAL_URL) };
+      const brand = accountBrand(c.id, c.name, cfg, PORTAL_URL);
       const hubUrl = `${PORTAL_URL}/c/${c.id}/hub`;
       const roster = people.filter((p) => p.clientId === c.id && p.active !== false);
       // managers: anyone with people reporting to them, plus anyone named as a new hire's manager
@@ -609,7 +609,7 @@ async function daily(req: Request) {
       if (!isEmailDay && !isNudgeDay) continue;
       const to = [...new Set(people.filter((p) => p.clientId === c.id && p.active !== false && p.email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email.trim())).map((p) => p.email!.trim().toLowerCase()))];
       if (!to.length) continue;
-      const brand: Brand = { company: c.name, accent: cfg.accent || "#19283c", logoUrl: emailLogoUrl(c.id, cfg.logo, cfg.logoEmail, PORTAL_URL) };
+      const brand: Brand = accountBrand(c.id, c.name, cfg, PORTAL_URL);
       const giveUrl = `${PORTAL_URL}/shout/${rec.token}`;
       const ym = dISO.slice(0, 7);
       let mail: { subject: string; html: string; text: string };
@@ -722,7 +722,7 @@ async function daily(req: Request) {
           for (const e of to) byWho.set(e, [...(byWho.get(e) ?? []), { line, days: d.days }]);
         }
       }
-      const brand = { company: cl.name, accent: cfg.accent || "#19283c", logoUrl: emailLogoUrl(cl.id, cfg.logo, cfg.logoEmail, PORTAL_URL) };
+      const brand = accountBrand(cl.id, cl.name, cfg, PORTAL_URL);
       const url = `${PORTAL_URL}/c/${cl.id}/leave?tab=tasks`;
       for (const [email, list] of byWho) {
         const sorted = list.sort((a, b) => a.days - b.days);

@@ -71,3 +71,10 @@ export function emailLogoUrl(clientId: string, logo: string | undefined, logoEma
   if (logo && logo.startsWith("/") && !/\.svg(\?|$)/i.test(logo)) return portalUrl + logo;
   return undefined;
 }
+
+/** The look of this account's emails: its own name, color and logo, or the sister company it sends as. */
+export function accountBrand(clientId: string, name: string, cfg: { accent?: string; logo?: string; logoEmail?: string; onboarding?: { sendAs?: string; companies?: { id: string; name: string; color?: string; logo?: string; logoEmail?: string }[] } }, site: string) {
+  const co = cfg.onboarding?.sendAs ? (cfg.onboarding.companies ?? []).find((c) => c.id === cfg.onboarding?.sendAs && c.name.trim()) : undefined;
+  if (co) return { company: co.name.trim(), accent: co.color || cfg.accent || "#19283c", logoUrl: co.logo || co.logoEmail ? emailLogoUrl(clientId, co.logo, co.logoEmail, site, co.id) : emailLogoUrl(clientId, cfg.logo, cfg.logoEmail, site) };
+  return { company: name, accent: cfg.accent || "#19283c", logoUrl: emailLogoUrl(clientId, cfg.logo, cfg.logoEmail, site) };
+}

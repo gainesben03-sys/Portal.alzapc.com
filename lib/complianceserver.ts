@@ -1,6 +1,6 @@
 // Server side of required training: loading, the daily sync, emails, and reading certificates.
 import { claude, parseJson } from "./ai";
-import { emailLogoUrl, readableInk } from "./brand";
+import { emailLogoUrl, readableInk, accountBrand } from "./brand";
 import {
   AiRead, checkRead, ComplianceSettings, complianceFor, Course, courseLink, daysBetween, fmtDate, logRec, newRecord, nextAssignment,
   supervisorIds, appliesTo, TrainingRecord, variantLabel,
@@ -21,7 +21,7 @@ export async function loadCtx(db: DB, clientId: string): Promise<Ctx | null> {
   const cfg = (cl.config ?? {}) as ClientConfig;
   return {
     db, clientId, company: cl.name, cfg, s: complianceFor(cfg.compliance),
-    brand: { company: cl.name, accent: cfg.accent || "#19283c", logoUrl: emailLogoUrl(clientId, cfg.logo, cfg.logoEmail, PORTAL_URL) },
+    brand: accountBrand(clientId, cl.name, cfg, PORTAL_URL),
     sender: senderFor(onboardingFor(cfg.onboarding), cl.name),
   };
 }

@@ -1,7 +1,7 @@
 // Alza Perform on the server: who can see which reviews, the writing help, emails and the schedule.
 import { withOneClick } from "./oneclick";
 import { claude, parseJson } from "./ai";
-import { emailLogoUrl, readableInk } from "./brand";
+import { emailLogoUrl, readableInk, accountBrand } from "./brand";
 import { esc, frameEmail, onboardingFor, senderFor, type Brand } from "./hires";
 import type { ClientConfig } from "./modules";
 import {
@@ -19,7 +19,7 @@ export async function loadCtx(db: DB, clientId: string): Promise<Ctx | null> {
   const cfg = (cl.config ?? {}) as ClientConfig;
   return {
     db, clientId, company: cl.name, cfg, s: performFor(cfg.perform),
-    brand: { company: cl.name, accent: cfg.accent || "#19283c", logoUrl: emailLogoUrl(clientId, cfg.logo, cfg.logoEmail, PORTAL_URL) },
+    brand: accountBrand(clientId, cl.name, cfg, PORTAL_URL),
     sender: senderFor(onboardingFor(cfg.onboarding), cl.name),
   };
 }

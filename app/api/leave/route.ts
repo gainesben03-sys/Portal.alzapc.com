@@ -17,7 +17,7 @@
 import { NextResponse } from "next/server";
 import { caller, admin, sendEmail, SERVER_LIVE, siteUrl } from "@/lib/server";
 import { advisorEmails, pushTo } from "@/lib/push";
-import { emailLogoUrl } from "@/lib/brand";
+import { emailLogoUrl, accountBrand } from "@/lib/brand";
 import { noticeEmail, onboardingFor, senderFor } from "@/lib/hires";
 import type { ClientConfig } from "@/lib/modules";
 import { CaseDoc, LeaveCase, STATUS_LABEL } from "@/lib/leave";
@@ -106,7 +106,7 @@ export async function POST(req: Request) {
       const to = Array.from(new Set([...(await hrAdmins()).map((a) => a.email), ...(await advisorEmails(db).catch(() => []))])).filter((e) => e !== who.email);
       if (to.length) {
         await pushTo(db, to, "requests", { title: "New leave case", body: text, url: href }).catch(() => 0);
-        const brand = { company: cl.name, accent: cfg.accent || "#19283c", logoUrl: emailLogoUrl(clientId, cfg.logo, cfg.logoEmail, site) };
+        const brand = accountBrand(clientId, cl.name, cfg, site);
         const m = noticeEmail(brand, "Leave center", `New leave case ${next.number}`, [`${who.name || who.email} opened leave case ${next.number} for ${short(next.employee.name)}.`, `Open it in the People Hub: ${site}${href}`, "For privacy, leave details are only in the People Hub."]);
         await sendEmail({ to, subject: `New leave case ${next.number}`, text: m.text, html: m.html, sensitive: true }).catch(() => undefined);
       }
@@ -208,7 +208,7 @@ export async function POST(req: Request) {
       attachments.push({ filename: doc.name, content: Buffer.from(await data.arrayBuffer()).toString("base64") });
     }
     const site = siteUrl(req);
-    const brand = { company: cl.name, accent: cfg.accent || "#19283c", logoUrl: emailLogoUrl(clientId, cfg.logo, cfg.logoEmail, site) };
+    const brand = accountBrand(clientId, cl.name, cfg, site);
     const paras = body.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
     const m = noticeEmail(brand, cl.name, subject, paras);
     const sender = senderFor(onboardingFor(cfg.onboarding), cl.name);

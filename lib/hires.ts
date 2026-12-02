@@ -227,6 +227,8 @@ export interface OnboardingSettings {
   idNote: string; // accepted ID line
   /** Sister companies. When set, each hire picks one. */
   companies?: HireCompany[];
+  /** Send every email as this sister company (its name, logo, color, HR contact and sender). Blank: the account itself. */
+  sendAs?: string;
   /** What candidates and new hires see as the sender: name, and the part before the @. */
   senderName?: string;
   senderBox?: string;
@@ -240,6 +242,11 @@ export interface OnboardingSettings {
   trackerSteps?: import("./tracker").TrackerStep[];
   /** Employee experience (optional). Off: onboarding works exactly as before. */
   experience?: import("./experience").ExperienceSettings;
+}
+
+/** The sister company every email goes out as, when one is picked. */
+export function sendAsCompany(s: Pick<OnboardingSettings, "companies" | "sendAs">): HireCompany | undefined {
+  return s.sendAs ? (s.companies ?? []).find((c) => c.id === s.sendAs && c.name.trim()) : undefined;
 }
 
 export function hireCompany(h: Pick<Hire, "companyId">, s: Pick<OnboardingSettings, "companies">): HireCompany | undefined {
@@ -301,6 +308,9 @@ export function onboardingFor(partial?: Partial<OnboardingSettings>): Onboarding
   (Object.keys(d) as (keyof OnboardingSettings)[]).forEach((k) => {
     if (o[k] === undefined || o[k] === null || (typeof d[k] === "string" && o[k] === "" && k !== "hqAddress" && k !== "hrPhone")) (o as Record<string, unknown>)[k] = d[k];
   });
+  // "Send every email as" a sister company: its sender and HR contact become the account's defaults
+  const co = sendAsCompany(o);
+  if (co) Object.assign(o, { senderName: `${co.name.trim()} HR`, senderBox: co.senderBox || o.senderBox, hrName: co.hrName?.trim() || o.hrName, hrEmail: co.hrEmail?.trim() || o.hrEmail, hrPhone: co.hrPhone?.trim() || o.hrPhone });
   return o;
 }
 

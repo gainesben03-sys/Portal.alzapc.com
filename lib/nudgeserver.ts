@@ -1,6 +1,6 @@
 // Sending nudges: build each person's note, send one wave, record it.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { emailLogoUrl } from "./brand";
+import { emailLogoUrl, accountBrand } from "./brand";
 import { challengeLive, publicChallenge } from "./challenges";
 import { challengesFor, shoutsSince } from "./challengeserver";
 import { festiveEmail } from "./hires";
@@ -48,7 +48,7 @@ export async function sendNudgeWave(db: SupabaseClient, site: string, c: ShoutCl
     const ch = (await challengesFor(db, c.id)).find((x) => x.id === n.challengeId && challengeLive(x));
     if (ch) line = challengeLine(publicChallenge(ch, await shoutsSince(db, c.id, ch.kind === "welcome" ? new Date(Date.now() - 120 * 864e5).toISOString() : ch.startedAt), roster));
   }
-  const brand = { company: c.name, accent: c.config.accent || "#19283c", logoUrl: emailLogoUrl(c.id, c.config.logo, c.config.logoEmail, site) };
+  const brand = accountBrand(c.id, c.name, c.config, site);
   const give = `${site}/shout/${c.rec.token}`;
   let sent = 0;
   for (const id of plan.ids) {
