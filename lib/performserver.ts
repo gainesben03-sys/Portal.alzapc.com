@@ -278,10 +278,11 @@ export function managerEmail(x: Ctx, r: Review, days: number, lang: Lang = "en")
   const what = KIND_LABEL[r.kind][lang].toLowerCase();
   const url = `${PORTAL_URL}/c/${x.clientId}/reviews/${r.id}`;
   const es = lang === "es";
-  const subject = days < 0 ? (es ? `La ${what} de ${f} está atrasada` : `${f}'s ${what} is overdue`) : days === 0 ? (es ? `La ${what} de ${f} vence hoy` : `${f}'s ${what} is due today`) : es ? `La ${what} de ${f} vence en ${days} días` : `${f}'s ${what} is due in ${days} days`;
+  const La = r.kind === "pip" ? "El" : "La", la = r.kind === "pip" ? "lo" : "la";
+  const subject = days < 0 ? (es ? `${La} ${what} de ${f} está atrasad${la === "lo" ? "o" : "a"}` : `${f}'s ${what} is overdue`) : days === 0 ? (es ? `${La} ${what} de ${f} vence hoy` : `${f}'s ${what} is due today`) : es ? `${La} ${what} de ${f} vence en ${days} ${days === 1 ? "día" : "días"}` : `${f}'s ${what} is due in ${days} days`;
   const body = days < 0
-    ? es ? [`La ${what} de ${r.name} está atrasada. Termínela o avise a RR. HH. si hay que reasignarla.`] : [`${r.name}'s ${what} is overdue. Please finish it, or let HR know if it needs to go to someone else.`]
-    : es ? [`Puede empezar a prepararla ahora. Toma unos ${r.template.minutes} minutos, en el teléfono o la computadora, y se guarda sola.`] : [`You can start it now. It takes about ${r.template.minutes} minutes, on your phone or computer, and saves as you go.`];
+    ? es ? [`${La} ${what} de ${r.name} está atrasad${la === "lo" ? "o" : "a"}. Termíne${la} o avise a RR. HH. si hay que reasignar${la}.`] : [`${r.name}'s ${what} is overdue. Please finish it, or let HR know if it needs to go to someone else.`]
+    : es ? [`Puede empezar a preparar${la} ahora. Toma unos ${r.template.minutes} minutos, en el teléfono o la computadora, y se guarda sola.`] : [`You can start it now. It takes about ${r.template.minutes} minutes, on your phone or computer, and saves as you go.`];
   return { subject, ...mail(x.brand, subject, body, { label: es ? "Abrir la evaluación" : "Open the review", url }) };
 }
 
@@ -318,7 +319,7 @@ export function selfEmail(x: Ctx, r: Review, token: string, lang: Lang) {
   const f = first(r.name);
   const subject = es ? `${f}, unas preguntas antes de su evaluación` : `${f}, a few questions before your review`;
   const body = es
-    ? [`${first(r.managerName)} hablará con usted pronto sobre su desempeño. Cuatro preguntas cortas ayudan a que la conversación sea útil. Toma unos 5 minutos y solo lo ven su gerente y RR. HH.`]
+    ? [`${first(r.managerName)} hablará con usted pronto sobre su desempeño. Cuatro preguntas cortas ayudan a que la conversación sea útil. Toma unos 5 minutos y solo su gerente y RR. HH. ven las respuestas.`]
     : [`${first(r.managerName)} will meet with you soon about your work. Four short questions help make the conversation useful. It takes about 5 minutes, and only your manager and HR see it.`];
   return { subject, ...mail(x.brand, subject, body, { label: es ? "Empezar" : "Start", url: `${PORTAL_URL}/my-review/${token}` }) };
 }

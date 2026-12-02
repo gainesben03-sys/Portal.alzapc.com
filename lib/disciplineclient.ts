@@ -129,7 +129,7 @@ export const discApi = {
       [/Employee signature/g, "Firma del empleado"], [/Date:/g, "Fecha:"],
       [/Signing below shows you received this notice\. It does not mean you agree with it\./g, "Firmar abajo muestra que recibió este aviso. No significa que esté de acuerdo."],
       [/Further issues may lead to additional discipline, up to and including termination of employment\./g, "Más incidentes pueden llevar a medidas disciplinarias adicionales, que pueden incluir el despido."],
-      [/This notice does not change the at-will nature of employment\./g, "Este aviso no cambia la naturaleza de empleo a voluntad."],
+      [/This notice does not change the at-will nature of employment\./g, "Este aviso no cambia la naturaleza del empleo a voluntad."],
     ];
     return { ok: true, body: map.reduce((t, [re, s]) => t.replace(re, s), body) };
   },

@@ -4,7 +4,7 @@
 // Public demo: the same actions run in this browser with made-up reviews, so the flow can be tried end to end.
 import {
   addDays, daysUntil, docOf, iso, Lang, negativeReviews, newId, newReview, newToken, nextDue, PerformSettings, performFor, PIP_TEMPLATE,
-  Review, SELF_Q, stageOf, templateById,
+  overallOf, Review, SELF_Q, stageOf, templateById,
 } from "./perform";
 import { authHeader, LIVE } from "./supabase";
 import type { TeamLog, TeamMember } from "./team";
@@ -264,6 +264,7 @@ export async function performApi(clientId: string, body: Res, demo?: Demo): Prom
     if (r.status !== "open") return { ok: false, reason: "locked" };
     const p = body.patch as Partial<Review>;
     const next = { ...r, ...p, pip: p.pip ? { ...p.pip, hrReviewed: role.admin ? p.pip.hrReviewed : r.pip?.hrReviewed } : r.pip } as Review;
+    next.overall = overallOf(next);
     return { ok: true, review: save(next) };
   }
   if (a === "ai") {

@@ -205,7 +205,7 @@ const ES: PracticeContent = {
     { q: "¿Qué acuerdo pasa la prueba?", options: ["Trata de hacerlo mejor.", "Ten más cuidado en el sitio.", "Aquí y listo a las 7:00, a partir de mañana.", "Trabaja en tu actitud."], answer: 2, why: "Si no lo puedes verificar, no lo acordaron. Las 7:00 sí se pueden verificar." },
     { q: "Te dice: «Eso no es justo». ¿Cuál es tu mejor siguiente paso?", options: ["Explicar por qué sí es justo.", "Dejarlo por ahora.", "Bajar el ritmo y preguntar qué le parece injusto.", "Recordarle quién es el gerente."], answer: 2, why: "No respondas con la misma emoción. Escuchar no es estar de acuerdo: puedes escuchar y mantener lo esperado." },
     { q: "«Escuchar ≠ Estar de acuerdo» significa...", options: ["No tienes que escuchar si no estás de acuerdo.", "Puedes entender cómo se siente y aun así mantener lo esperado.", "Dale la razón para que se calme.", "Déjalo hablar y luego repite lo tuyo."], answer: 1, why: "«Entiendo que esto te parece injusto. Aun así, hay que cumplir con lo esperado.»" },
-    { q: "Tu mejor empleado es grosero con sus compañeros. ¿Cuál es la trampa?", options: ["Documentarlo.", "Dejar que el desempeño sea un pase.", "Nombrar comentarios específicos.", "Fijar una fecha de seguimiento."], answer: 1, why: "Atiende la conducta sin atacar a la persona y sin darle un pase porque es valioso." },
+    { q: "Tu mejor empleado es grosero con sus compañeros. ¿Cuál es la trampa?", options: ["Documentarlo.", "Dejarlo pasar porque rinde mucho.", "Nombrar comentarios específicos.", "Fijar una fecha de seguimiento."], answer: 1, why: "Atiende la conducta sin atacar a la persona y sin darle un pase porque es valioso." },
     { q: "¿Qué hace real el seguimiento?", options: ["Decir «avísame si algo cambia».", "Una fecha para revisar y una nota de lo que acordaron.", "Sacarlo en la fiesta de fin de año.", "Esperar a ver si vuelve a pasar."], answer: 1, why: "Da seguimiento y cumple. Pon la fecha en tu calendario y anota lo que acordaron." },
     { q: "Antes de empezar, ¿qué pregunta te mantiene en el camino?", options: ["¿Cómo demuestro que tengo razón?", "¿Estoy tratando de resolver esto, o de ganar?", "¿Quién más se ha dado cuenta?", "¿Qué dijo Recursos Humanos la última vez?"], answer: 1, why: "La meta es entenderlo, atenderlo y acordar qué sigue." },
   ],
@@ -232,7 +232,7 @@ const ES: PracticeContent = {
     { line: "Eso no es justo.", reply: "Entiendo que esto te parece injusto. Aun así, hay que cumplir con lo esperado." },
     { line: "Eso no fue lo que pasó.", reply: "Cuéntame cómo lo viste tú." },
     { line: "¿Por qué la traes contra mí?", reply: "Hablo contigo porque quiero que esto funcione. Esto es lo que vi." },
-    { line: "A nadie más le exigen esto.", reply: "Ahorita estoy hablando contigo de ti. Aplica para todos." },
+    { line: "A nadie más le exigen esto.", reply: "Ahora estoy hablando contigo. La regla aplica para todos." },
   ],
   planner: ["¿Cuál es el problema?", "¿Cuáles son los hechos?", "¿Qué necesito entender?", "¿Qué tiene que pasar ahora?", "¿Cuándo daré seguimiento?"],
 };

@@ -68,10 +68,10 @@ export default function Reviews() {
   const go = (to: Tab) => { setTab(to); window.history.replaceState(null, "", to === "reviews" ? window.location.pathname : `?tab=${to}`); };
   const start = async (personId: string, kind: "adhoc" | "pip" | "cycle" | "intro") => {
     const r = await call({ action: "start", personId, kind });
-    if (!r.ok) return toast.show("Couldn't start it. Try again.");
+    if (!r.ok) return toast.show(lang === "es" ? "No se pudo empezar. Intente de nuevo." : "Couldn't start it. Try again.");
     router.push(`/c/${clientId}/reviews/${r.review.id}`);
   };
-  const remind = async (id: string) => toast.show((await call({ action: "remind", id })).ok ? (lang === "es" ? "Recordatorio enviado" : "Reminder sent") : "Couldn't send it");
+  const remind = async (id: string) => toast.show((await call({ action: "remind", id })).ok ? (lang === "es" ? "Recordatorio enviado" : "Reminder sent") : lang === "es" ? "No se pudo enviar." : "Couldn't send it");
 
   const mine = data.reviews.filter((r) => r.managerEmail === data.role.email);
   const attention = (list: typeof data.reviews) => list.filter((r) => ["not_started", "in_progress", "ready", "waiting", "overdue"].includes(stageOf(r, s))).sort((a, b) => (a.due < b.due ? -1 : 1));
@@ -82,7 +82,7 @@ export default function Reviews() {
   const card = (r: (typeof data.reviews)[number]) => {
     const st = stageOf(r, s);
     const d = daysUntil(r.due, today);
-    const when = st === "waiting" ? (lang === "es" ? `Compartida ${fmtDay(r.share!.at.slice(0, 10), lang)}` : `Shared ${fmtDay(r.share!.at.slice(0, 10), lang)}`) : d < 0 ? (lang === "es" ? `Venció hace ${-d} días` : `${-d} days overdue`) : d === 0 ? (lang === "es" ? "Vence hoy" : "Due today") : `${lang === "es" ? "Vence" : "Due"} ${fmtDay(r.due, lang)}`;
+    const when = st === "waiting" ? (lang === "es" ? `Compartida ${fmtDay(r.share!.at.slice(0, 10), lang)}` : `Shared ${fmtDay(r.share!.at.slice(0, 10), lang)}`) : d < 0 ? (lang === "es" ? `Venció hace ${-d} ${d === -1 ? "día" : "días"}` : `${-d} days overdue`) : d === 0 ? (lang === "es" ? "Vence hoy" : "Due today") : `${lang === "es" ? "Vence" : "Due"} ${fmtDay(r.due, lang)}`;
     const action = st === "waiting" ? null : st === "ready" ? t.share : ["in_progress", "overdue"].includes(st) && Object.keys(r.ratings).length + Object.keys(r.answers).length > 0 ? t.cont : t.start;
     const href = `/c/${clientId}/reviews/${r.id}`;
     const canRemind = data.role.admin && r.managerEmail !== data.role.email && ["not_started", "in_progress", "overdue"].includes(st);
@@ -505,7 +505,7 @@ function LaunchSheet({ data, lang, call, initialDue, onClose, onDone, onSettings
       </label>
       {newMgrs.length > 0 && (
         <p className="small pf-launch-skip" style={{ margin: "10px 0 0" }}>
-          {L(`${newMgrs.length} manager${newMgrs.length === 1 ? "" : "s"} will get Hub access: ${newMgrs.join(", ")}. They'll see only their own team.`, `${newMgrs.length} gerente${newMgrs.length === 1 ? "" : "s"} recibirán acceso al People Hub: ${newMgrs.join(", ")}. Solo verán a su equipo.`)}
+          {L(`${newMgrs.length} manager${newMgrs.length === 1 ? "" : "s"} will get Hub access: ${newMgrs.join(", ")}. They'll see only their own team.`, `${newMgrs.length} gerente${newMgrs.length === 1 ? " recibirá" : "s recibirán"} acceso al People Hub: ${newMgrs.join(", ")}. Solo verán a su equipo.`)}
         </p>
       )}
       <p className="tiny muted" style={{ margin: "8px 0 0" }}>{L(`Reminders: managers hear from us ${remindText}. HR gets a copy when one is late.`, `Recordatorios: ${remindText}. RR. HH. recibe copia si se atrasa.`)} <button className="linklike tiny" onClick={onSettings}>{L("Change", "Cambiar")}</button></p>

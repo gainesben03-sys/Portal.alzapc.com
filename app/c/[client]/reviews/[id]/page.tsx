@@ -12,7 +12,7 @@ import { LangSwitch, ReviewDoc, StageChip, useDemo, useLang, useLiveTalk } from 
 import { useStore } from "@/lib/store";
 import { downloadDocx } from "@/lib/docx";
 import {
-  addDays, average, docOf, isNegative, docText, first, reviewFileName, translatedFrom, trFields, trSrc, fmtDay, Goal, GOAL_STATUS, GoalStatus, KIND_LABEL, Lang, newId, PerformSettings, pipCheckins, Review, SCALE, stageOf, StepId, stepsFor, T,
+  addDays, average, docOf, SELF_Q, isNegative, docText, first, reviewFileName, translatedFrom, trFields, trSrc, fmtDay, Goal, GOAL_STATUS, GoalStatus, KIND_LABEL, Lang, newId, PerformSettings, pipCheckins, Review, SCALE, stageOf, StepId, stepsFor, T,
 } from "@/lib/perform";
 import { GetData, performApi } from "@/lib/performclient";
 
@@ -198,7 +198,7 @@ function LookBack({ r, g, s, lang, onPatch, call, toast, onBuildPip }: { r: Revi
               <span className="pf-fold-m">{self?.doneAt && self.answers?.length ? (lang === "es" ? `${self.answers.length} respuestas` : `${self.answers.length} answers`) : lang === "es" ? "Pendiente" : "Not in yet"}</span>
             </summary>
             {self?.doneAt && self.answers?.length ? (
-              <dl className="pf-qa-list">{self.answers.map((a) => <div key={a.q} className="pf-qa"><dt>{a.q}</dt><dd>{a.a ? <TrText text={a.a} to={lang} /> : "—"}</dd></div>)}</dl>
+              <dl className="pf-qa-list">{self.answers.map((a) => <div key={a.q} className="pf-qa"><dt>{SELF_Q.find((x) => x.en === a.q || x.es === a.q)?.[lang] ?? a.q}</dt><dd>{a.a ? <TrText text={a.a} to={lang} /> : "—"}</dd></div>)}</dl>
             ) : !s.selfAssess ? <p className="small muted">{t.selfOff}</p> : (
               <div className="pf-fold-body">
                 <p className="small muted" style={{ margin: 0 }}>{self?.sentAt ? (lang === "es" ? `Enviada ${fmtDay(self.sentAt.slice(0, 10), lang)}. ${t.selfNone(f)}` : `Sent ${fmtDay(self.sentAt.slice(0, 10), lang)}. ${t.selfNone(f)}`) : t.selfNone(f)}</p>
@@ -255,7 +255,7 @@ function Ratings({ r, lang, onPatch, onDone }: { r: Review; lang: Lang; onPatch:
       <div className="pf-rate-head">
         <div>
           <h2 className="pf-h">{t.rateH(first(r.name))}</h2>
-          <p className="muted pf-p">{mode === "cards" ? (es ? "Una a la vez. Toque una calificación y pasa a la siguiente." : "One at a time. Tap a rating and it moves to the next.") : t.rateP}</p>
+          <p className="muted pf-p">{mode === "cards" ? (es ? "Una a la vez. Toque una calificación y pasará a la siguiente." : "One at a time. Tap a rating and it moves to the next.") : t.rateP}</p>
         </div>
         <div className="pf-filters" role="group" aria-label={es ? "Vista" : "View"}>
           <button className={mode === "cards" ? "on" : ""} aria-pressed={mode === "cards"} onClick={() => setMode("cards")}>{es ? "Tarjetas" : "Cards"}</button>
@@ -272,11 +272,9 @@ function RatingCards({ r, lang, onPatch, onDone }: { r: Review; lang: Lang; onPa
   const es = lang === "es";
   const scale = SCALE[r.template.scale];
   const avg = average(r);
-  type Item = { id: string; name: string; desc: string; value?: number; overall?: boolean };
-  const items: Item[] = [
-    ...r.template.rate.map((p) => ({ id: p.id, name: p.name[lang], desc: p.desc?.[lang] ?? "", value: r.ratings[p.id] })),
-    { id: "__overall", name: t.overall, desc: t.overallP(avg ? String(avg) : "—"), value: r.overall, overall: true },
-  ];
+  type Item = { id: string; name: string; desc: string; value?: number };
+  const items: Item[] = r.template.rate.map((p) => ({ id: p.id, name: p.name[lang], desc: p.desc?.[lang] ?? "", value: r.ratings[p.id] }));
+  const ovN = avg ? Math.min(scale.length, Math.max(1, Math.round(avg))) : undefined;
   const firstOpen = items.findIndex((x) => !x.value);
   const [i, setI] = useState(firstOpen < 0 ? items.length : firstOpen);
   const [dir, setDir] = useState<1 | -1>(1);
@@ -291,8 +289,7 @@ function RatingCards({ r, lang, onPatch, onDone }: { r: Review; lang: Lang; onPa
   const cur = items[i];
   const pick = (v: number) => {
     if (!cur) return;
-    if (cur.overall) onPatch({ overall: v });
-    else onPatch({ ratings: { ...r.ratings, [cur.id]: v } });
+    onPatch({ ratings: { ...r.ratings, [cur.id]: v } });
     // move on unless they're writing a note
     if (noteOpen[cur.id] || r.rateNotes[cur.id]) return;
     if (timer.current) clearTimeout(timer.current);
@@ -330,7 +327,7 @@ function RatingCards({ r, lang, onPatch, onDone }: { r: Review; lang: Lang; onPa
           }}
         >
           <div className="pf-rbar" aria-hidden="true"><i style={{ width: `${(rated / items.length) * 100}%` }} /></div>
-          <span className="pf-rcard-n tiny">{cur.overall ? (es ? "Para cerrar" : "To finish") : `${i + 1} / ${items.length - 1}`}</span>
+          <span className="pf-rcard-n tiny">{`${i + 1} / ${items.length}`}</span>
           <h3>{cur.name}</h3>
           {cur.desc && <p className="muted">{cur.desc}</p>}
           <div className={`pf-rlist s${r.template.scale}`} role="radiogroup" aria-label={cur.name}>
@@ -341,7 +338,7 @@ function RatingCards({ r, lang, onPatch, onDone }: { r: Review; lang: Lang; onPa
               </button>
             ))}
           </div>
-          {!cur.overall && (noteOpen[cur.id] || r.rateNotes[cur.id] ? (
+          {(noteOpen[cur.id] || r.rateNotes[cur.id] ? (
             <textarea className="f" rows={2} autoFocus={!!noteOpen[cur.id] && !r.rateNotes[cur.id]} value={r.rateNotes[cur.id] ?? ""} aria-label={`${cur.name} note`} placeholder={es ? "¿Qué influyó en esta calificación? Un ejemplo ayuda." : "What made you pick this? An example helps."} onChange={(e) => onPatch({ rateNotes: { ...r.rateNotes, [cur.id]: e.target.value } })} style={{ marginTop: 12 }} />
           ) : (
             <button className="linklike small" style={{ marginTop: 12 }} onClick={() => setNoteOpen({ ...noteOpen, [cur.id]: true })}>{t.addNote}</button>
@@ -355,21 +352,20 @@ function RatingCards({ r, lang, onPatch, onDone }: { r: Review; lang: Lang; onPa
       ) : (
         <section key="summary" className="pf-sum in-right">
           {(() => {
-            const ov = items[items.length - 1];
             const tone = (v?: number) => (!v ? "none" : isNegative(v, r.template.scale) ? "low" : v === scale.length || (scale.length === 5 && v === 4) ? "high" : "mid");
             return (
               <>
-                <button className="pf-sum-overall" onClick={() => go(items.length - 1)}>
+                <div className="pf-sum-overall">
                   <span className="pf-sum-k">{es ? "Calificación general" : "Overall rating"}</span>
                   <span className="pf-sum-big">
-                    <b className={`pf-badge lg ${tone(ov.value)}`}>{ov.value ?? "–"}</b>
-                    <span>{ov.value ? scale[ov.value - 1][lang] : es ? "Sin calificar" : "Not rated yet"}</span>
+                    <b className={`pf-badge lg ${tone(ovN)}`}>{avg ?? "–"}</b>
+                    <span>{ovN ? scale[ovN - 1][lang] : es ? "Sin calificar" : "Not rated yet"}</span>
                   </span>
-                  {avg ? <span className="pf-sum-avg">{es ? `Promedio de las categorías: ${avg}` : `Category average ${avg}`}</span> : null}
-                </button>
+                  <span className="pf-sum-avg">{es ? "El promedio de todas las calificaciones." : "The average of all ratings."}</span>
+                </div>
                 <div className="pf-sum-k" style={{ marginTop: 26 }}>{es ? "Calificaciones" : "Performance ratings"}</div>
                 <div className="pf-sum-list">
-                  {items.slice(0, -1).map((x, k) => (
+                  {items.map((x, k) => (
                     <button key={x.id} className="pf-sum-row" onClick={() => go(k)}>
                       <span className="pf-sum-name">{x.name}<small>{x.value ? scale[x.value - 1][lang] : es ? "Sin calificar" : "Not rated"}</small></span>
                       <b className={`pf-badge ${tone(x.value)}`}>{x.value ?? "–"}</b>
@@ -420,8 +416,7 @@ function RatingsList({ r, lang, onPatch }: { r: Review; lang: Lang; onPatch: (p:
         })}
         <div className="pf-rate-row pf-overall-row">
           <div className="pf-rate-name"><b>{t.overall}</b><span>{t.overallP(avg ? String(avg) : "—")}</span></div>
-          {buttons(r.overall, (n) => onPatch({ overall: n }), t.overall)}
-          <span className={r.overall ? "pf-picked" : "tiny muted"}>{r.overall ? `${r.overall} · ${scale[r.overall - 1][lang]}` : t.notRated}</span>
+          {(() => { const n = avg ? Math.min(scale.length, Math.max(1, Math.round(avg))) : undefined; return <span className={n ? "pf-picked" : "tiny muted"}>{n ? `${avg} · ${scale[n - 1][lang]}` : t.notRated}</span>; })()}
         </div>
       </section>
     </>
@@ -561,8 +556,8 @@ function Coach({ r, lang, call, toast, onCancel, onDone }: { r: Review; lang: La
   const sendRef = useRef<(t?: string) => void>(() => undefined);
   const live = useLiveTalk(lang, (t) => sendRef.current(t));
   const question = (p: Review["template"]["ask"][number]) => {
-    const n = p.name[lang].replace(/\bthey\b/g, f).replace(/\bthem\b/g, f).replace(/\ble va a apoyar\?/, `va a apoyar a ${f}?`);
-    return /[?¿]/.test(n) ? n : lang === "es" ? `¿Qué diría sobre ${n.toLowerCase()} de ${f}?` : `What would you say about ${f}'s ${n.charAt(0).toLowerCase() + n.slice(1)}?`;
+    const n = p.name[lang].replace(/\bthey\b/g, f).replace(/\bthem\b/g, f).replace(/\bva a apoyarle\?/, `va a apoyar a ${f}?`).replace(/\ble va a apoyar\?/, `va a apoyar a ${f}?`);
+    return /[?¿]/.test(n) ? n : lang === "es" ? `¿Qué diría de ${f} en cuanto a: ${n.charAt(0).toLowerCase() + n.slice(1)}?` : `What would you say about ${f}'s ${n.charAt(0).toLowerCase() + n.slice(1)}?`;
   };
   const steps = [...r.template.ask.map((p) => ({ id: p.id, label: p.name[lang], q: question(p), hint: p.desc?.[lang] })), { id: "__goals", label: C.goals, q: C.goalsQ(f), hint: undefined as string | undefined }];
   const [i, setI] = useState(0);
@@ -620,7 +615,7 @@ function Coach({ r, lang, call, toast, onCancel, onDone }: { r: Review; lang: La
     if (busy) return;
     const text = (heardText ?? (typed.trim() || live.take())).trim();
     setTyped("");
-    if (!text) return toast(lang === "es" ? "No le escuché. Intente otra vez o escríbalo." : "Didn't catch that. Try again, or type it.");
+    if (!text) return toast(lang === "es" ? "No escuché nada. Intente otra vez o escríbalo." : "Didn't catch that. Try again, or type it.");
     live.hold();
     const step = steps[i];
     setMsgs((m) => [...m, { from: "me", text }]);
@@ -750,7 +745,7 @@ function Goals({ r, s, lang, onPatch, call, toast }: { r: Review; s: PerformSett
       {s.ai && (
         <div className="pf-help" style={{ marginTop: 0, marginBottom: 14 }}>
           <button className="btn" disabled={busy || !hasFeedback} onClick={suggest}>{busy ? (es ? "Pensando…" : "Thinking…") : es ? "Sugerir metas según mis comentarios" : "Suggest goals from my feedback"}</button>
-          <span className="tiny muted">{hasFeedback ? (es ? "Ideas basadas solo en lo que escribió. Usted decide." : "Ideas based only on what you wrote. You decide what goes in.") : es ? "Escriba sus comentarios en el paso 3 y vuelva aquí." : "Write your feedback in step 3, then come back."}</span>
+          <span className="tiny muted">{hasFeedback ? (es ? "Ideas basadas solo en lo que escribió. Usted decide qué incluir." : "Ideas based only on what you wrote. You decide what goes in.") : es ? "Escriba sus comentarios en el paso 3 y vuelva aquí." : "Write your feedback in step 3, then come back."}</span>
         </div>
       )}
       {ideas && ideas.length > 0 && (
@@ -889,7 +884,7 @@ function Share({ r, g, s, lang, accent, company, onPatch, call, toast, flush, on
     onDone(x.review);
     toast(t.doneH);
   };
-  const missing = r.template.rate.length > 0 && !r.overall;
+  const missing = r.template.rate.length > 0 && !average(r);
   const d = docOf(r, company, r.lang);
   return (
     <>
@@ -926,7 +921,7 @@ function Share({ r, g, s, lang, accent, company, onPatch, call, toast, flush, on
             <button className={`pf-opt ${how === "link" ? "on" : ""}`} aria-pressed={how === "link"} disabled={!g.hasEmail} onClick={() => setHow("link")}><b>{t.viaLink(f)}</b><span>{g.hasEmail ? t.viaLinkSub : lang === "es" ? "No tiene correo en la lista." : "No email on the roster."}</span></button>
             <button className={`pf-opt ${how === "person" ? "on" : ""}`} aria-pressed={how === "person"} onClick={() => setHow("person")}><b>{t.inPerson}</b><span>{t.inPersonSub}</span></button>
           </section>
-          {missing && <p className="small" style={{ color: "var(--red)", margin: 0 }}>{lang === "es" ? "Falta la calificación general." : "Add the overall rating first."}</p>}
+          {missing && <p className="small" style={{ color: "var(--red)", margin: 0 }}>{lang === "es" ? "Califique al menos un área primero." : "Add at least one rating first."}</p>}
           {busy === "tr" && <p className="tiny muted" style={{ margin: 0 }}>{lang === "es" ? `Traduciendo para que ${f} la lea en ${r.lang === "es" ? "español" : "inglés"}…` : `Translating so ${f} can read it in ${r.lang === "es" ? "Spanish" : "English"}…`}</p>}
           {r.kind === "pip" && !r.pip?.hrReviewed && <p className="small" style={{ color: "var(--red)", margin: 0 }}>{t.hrNeeded}</p>}
           <button className="btn primary block" disabled={!!busy || missing || stale || (r.kind === "pip" && !r.pip?.hrReviewed)} onClick={finish}>{busy === "fin" ? "…" : t.finalize}</button>

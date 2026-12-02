@@ -119,7 +119,7 @@ export function celebrations(people: { id: string; name: string; department?: st
 
 export function celebrateLine(c: Celebration, lang: "en" | "es" = "en") {
   const first = c.name.split(" ")[0];
-  if (lang === "es") return c.kind === "birthday" ? `¡Feliz cumpleaños, ${first}! 🎂 ` : c.kind === "anniversary" ? `¡Felices ${c.years} ${c.years === 1 ? "año" : "años"} con el equipo, ${first}! 🎉 ` : `¡Bienvenido al equipo, ${first}! 👋 `;
+  if (lang === "es") return c.kind === "birthday" ? `¡Feliz cumpleaños, ${first}! 🎂 ` : c.kind === "anniversary" ? `¡Felices ${c.years} ${c.years === 1 ? "año" : "años"} con el equipo, ${first}! 🎉 ` : `¡Te damos la bienvenida al equipo, ${first}! 👋 `;
   return c.kind === "birthday" ? `Happy birthday, ${first}! 🎂 ` : c.kind === "anniversary" ? `Happy ${c.years}-year work anniversary, ${first}! 🎉 ` : `Welcome to the team, ${first}! 👋 `;
 }
 

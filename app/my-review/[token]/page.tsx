@@ -101,9 +101,9 @@ function Self({ info, lang, token, demo }: { info: Extract<Info, { mode: "self" 
     <div className="my-rv-body">
       <span className="my-rv-step">{es ? `Pregunta ${i + 1} de 4 · unos 5 minutos` : `Question ${i + 1} of 4 · about 5 minutes total`}</span>
       <span className="my-rv-bar"><span style={{ width: `${((i + 1) / 4) * 100}%` }} /></span>
-      {i === 0 && <p className="my-rv-p">{es ? `Hola ${info.first}. ${info.manager} hablará con usted pronto sobre su trabajo. Unas palabras aquí ayudan. Solo lo ven su gerente y RR. HH.` : `Hi ${info.first}. ${info.manager} will meet with you soon about your work. A few words here help the conversation. Only your manager and HR see this.`}</p>}
+      {i === 0 && <p className="my-rv-p">{es ? `Hola ${info.first}. ${info.manager} hablará con usted pronto sobre su trabajo. Unas palabras aquí ayudan. Solo su gerente y RR. HH. ven sus respuestas.` : `Hi ${info.first}. ${info.manager} will meet with you soon about your work. A few words here help the conversation. Only your manager and HR see this.`}</p>}
       <label className="my-rv-q" htmlFor="ans">{SELF_Q[i][lang]}</label>
-      <textarea id="ans" className="my-rv-in" rows={6} value={a[i]} onChange={(e) => set(e.target.value)} placeholder={es ? "Una o dos frases está bien" : "A sentence or two is plenty"} />
+      <textarea id="ans" className="my-rv-in" rows={6} value={a[i]} onChange={(e) => set(e.target.value)} placeholder={es ? "Una o dos frases bastan" : "A sentence or two is plenty"} />
       {talk.supported && (
         <button className={`my-rv-mic ${talk.on ? "on" : ""}`} onClick={() => (talk.on ? talk.stop() : talk.start(true))}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4" /></svg>

@@ -28,7 +28,7 @@ const P = (id: string, en: string, es: string, dEn?: string, dEs?: string): Part
 const ASK_STD = [
   P("well", "What's going well?", "¿Qué va bien?", "Strengths, wins, things to keep doing", "Fortalezas, logros, lo que debe seguir haciendo"),
   P("work", "What should they work on?", "¿En qué debe mejorar?", "One or two things, with an example if you can", "Una o dos cosas, con un ejemplo si puede"),
-  P("help", "How will you help?", "¿Cómo le va a apoyar?", "Training, time, tools or check-ins", "Capacitación, tiempo, herramientas o reuniones"),
+  P("help", "How will you help?", "¿Cómo va a apoyarle?", "Training, time, tools or check-ins", "Capacitación, tiempo, herramientas o reuniones"),
 ];
 
 export const BUILT_IN: ReviewTemplate[] = [
@@ -37,10 +37,10 @@ export const BUILT_IN: ReviewTemplate[] = [
     rate: [
       P("quality", "Quality of work", "Calidad del trabajo", "Accurate, careful, done right", "Preciso, cuidadoso, bien hecho"),
       P("comm", "Communication", "Comunicación", "Keeps people in the loop", "Mantiene a todos informados"),
-      P("team", "Teamwork", "Trabajo en equipo", "Helps others, easy to work with", "Ayuda a otros, fácil de trabajar"),
+      P("team", "Teamwork", "Trabajo en equipo", "Helps others, easy to work with", "Ayuda a otros y colabora bien"),
       P("reliable", "Reliability", "Confiabilidad", "On time, follows through", "Puntual, cumple lo que dice"),
       P("know", "Job knowledge", "Conocimiento del trabajo", "Knows the systems and the work", "Conoce los sistemas y el trabajo"),
-      P("init", "Initiative", "Iniciativa", "Sees what needs doing", "Ve lo que hay que hacer"),
+      P("init", "Initiative", "Iniciativa", "Sees what needs doing", "Ve lo que hay que hacer y lo hace"),
     ],
     ask: ASK_STD,
   },
@@ -50,7 +50,7 @@ export const BUILT_IN: ReviewTemplate[] = [
       P("shows", "Shows up", "Se presenta", "On time, ready to work", "Puntual, listo para trabajar"),
       P("right", "Does it right", "Lo hace bien", "Quality and safety", "Calidad y seguridad"),
       P("others", "Works well with others", "Trabaja bien con otros", "Team and customers", "Equipo y clientes"),
-      P("owns", "Takes ownership", "Es responsable", "Fixes problems, speaks up", "Resuelve problemas, habla a tiempo"),
+      P("owns", "Takes ownership", "Es responsable", "Fixes problems, speaks up", "Resuelve problemas y avisa a tiempo"),
     ],
     ask: [ASK_STD[0], ASK_STD[1]],
   },
@@ -69,7 +69,7 @@ export const BUILT_IN: ReviewTemplate[] = [
     rate: [
       P("quality", "Quality of work", "Calidad del trabajo", "Accurate, careful, done right", "Preciso, cuidadoso, bien hecho"),
       P("comm", "Communication", "Comunicación", "Keeps people in the loop", "Mantiene a todos informados"),
-      P("team", "Teamwork", "Trabajo en equipo", "Helps others, easy to work with", "Ayuda a otros, fácil de trabajar"),
+      P("team", "Teamwork", "Trabajo en equipo", "Helps others, easy to work with", "Ayuda a otros y colabora bien"),
       P("reliable", "Reliability", "Confiabilidad", "On time, follows through", "Puntual, cumple lo que dice"),
       P("know", "Job knowledge", "Conocimiento del trabajo", "Learning the systems and the work", "Aprendiendo los sistemas y el trabajo"),
     ],
@@ -93,7 +93,7 @@ export const PIP_TEMPLATE: ReviewTemplate = { id: "pip", name: "Performance impr
 
 export const SCALE: Record<3 | 5, L[]> = {
   5: [l("Needs significant improvement", "Necesita mejorar mucho"), l("Developing", "En desarrollo"), l("Meets expectations", "Cumple expectativas"), l("Exceeds expectations", "Supera expectativas"), l("Exceptional", "Excepcional")],
-  3: [l("Working on it", "Mejorando"), l("Solid", "Sólido"), l("Standout", "Destacado")],
+  3: [l("Working on it", "En proceso"), l("Solid", "Sólido"), l("Standout", "Destacado")],
 };
 /** Below expectations: 1-2 on a 5-point scale, 1 on a 3-point scale. */
 export const isNegative = (n: number | undefined, scale: 3 | 5) => !!n && (scale === 5 ? n <= 2 : n <= 1);
@@ -314,10 +314,16 @@ export function stepsFor(r: Review): StepId[] {
   return ["look", ...(t.rate.some((p) => p.on) ? (["rate"] as StepId[]) : []), ...(t.ask.some((p) => p.on) ? (["words"] as StepId[]) : []), "goals", "share"];
 }
 
-/** Average of the ratings, shown only for reference. Never used as the overall rating. */
+/** Average of the ratings. This IS the overall rating (rounded for its label). */
 export function average(r: Review): number | null {
   const v = r.template.rate.filter((p) => p.on).map((p) => r.ratings[p.id]).filter((n): n is number => !!n);
   return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null;
+}
+
+/** Overall rating = the average of the category ratings, rounded to a whole point. */
+export function overallOf(r: Review): number | undefined {
+  const a = average(r);
+  return a ? Math.min(r.template.scale, Math.max(1, Math.round(a))) : undefined;
 }
 
 // ---------- scheduling ----------
@@ -403,7 +409,7 @@ export const T = {
     selfH: (n: string) => `${n}'s self-assessment`, selfNone: (n: string) => `${n} hasn't filled it out yet.`, selfOff: "Self-assessment is off for this company.", sendSelf: "Send it now",
     notesH: "Your check-in notes", notesSub: "Only you and HR see these", notesNone: "No check-in notes in this period.",
     lastGoals: "Goals from last time", lastNone: (n: string) => `None yet. This is ${n}'s first review.`,
-    rateH: (n: string) => `How is ${n} doing?`, rateP: "Tap a rating for each. A note is optional, but an example helps.", addNote: "Add a note", overall: "Overall", overallP: (a: string) => `Your call. The average of your ratings is ${a}, shown for reference only.`, notRated: "Not rated yet",
+    rateH: (n: string) => `How is ${n} doing?`, rateP: "Tap a rating for each. A note is optional, but an example helps.", addNote: "Add a note", overall: "Overall", overallP: (a: string) => `The average of your ratings: ${a}. It updates as you rate.`, notRated: "Not rated yet",
     wordsH: "Say it the way you'd say it", wordsP: "Short notes are fine. We'll help you put it into words.", polish: "Help me put it into words", polishing: "Working on it…", draft: "Draft", draftSub: "Built from your notes. Make it yours.", useThis: "Use this", keepMine: "Keep mine", shorter: "Shorter", warmer: "Warmer", specific: "More specific", example: "Want to add an example?",
     talk: "Talk it through", talkP: "Just talk. We'll help sort your thoughts.", listening: "Listening…", done: "I'm done", heard: "Here's what we heard", heardP: "Fix anything that came out wrong, like a name.", sortIt: "Sort my thoughts", addMore: "Add more", type: "I'd rather type", talkNo: "Talking isn't available in this browser. Tap the mic on your keyboard instead.", talkPrivacy: "Uses your phone's speech-to-text.",
     goalsH: "Goals for the next review", goalsP: "One or two is plenty. They carry into the next review.", goal: "Goal", measure: "How we'll know", by: "By", addGoal: "+ Add a goal", progress: "How did last time's goals go?",
@@ -424,10 +430,10 @@ export const T = {
     selfH: (n: string) => `Autoevaluación de ${n}`, selfNone: (n: string) => `${n} todavía no la ha llenado.`, selfOff: "La autoevaluación está apagada para esta empresa.", sendSelf: "Enviarla ahora",
     notesH: "Sus notas de reuniones", notesSub: "Solo usted y RR. HH. las ven", notesNone: "No hay notas en este periodo.",
     lastGoals: "Metas de la vez anterior", lastNone: (n: string) => `Ninguna. Es la primera evaluación de ${n}.`,
-    rateH: (n: string) => `¿Cómo le va a ${n}?`, rateP: "Elija una calificación para cada área. La nota es opcional, pero un ejemplo ayuda.", addNote: "Agregar nota", overall: "General", overallP: (a: string) => `Usted decide. El promedio de sus calificaciones es ${a}, solo como referencia.`, notRated: "Sin calificar",
+    rateH: (n: string) => `¿Cómo le va a ${n}?`, rateP: "Elija una calificación para cada área. La nota es opcional, pero un ejemplo ayuda.", addNote: "Agregar nota", overall: "General", overallP: (a: string) => `El promedio de sus calificaciones: ${a}. Se actualiza al calificar.`, notRated: "Sin calificar",
     wordsH: "Dígalo como lo diría", wordsP: "Notas cortas están bien. Le ayudamos a ponerlo en palabras.", polish: "Ayúdeme a redactarlo", polishing: "Trabajando…", draft: "Borrador", draftSub: "Hecho con sus notas. Cámbielo a su gusto.", useThis: "Usar esto", keepMine: "Dejar el mío", shorter: "Más corto", warmer: "Más cálido", specific: "Más específico", example: "¿Quiere agregar un ejemplo?",
-    talk: "Dígalo en voz alta", talkP: "Solo hable. Le ayudamos a ordenar sus ideas.", listening: "Escuchando…", done: "Terminé", heard: "Esto es lo que escuchamos", heardP: "Corrija lo que haya salido mal, como un nombre.", sortIt: "Ordenar mis ideas", addMore: "Agregar más", type: "Prefiero escribir", talkNo: "Hablar no está disponible en este navegador. Use el micrófono del teclado.", talkPrivacy: "Usa el dictado de su teléfono.",
-    goalsH: "Metas para la próxima evaluación", goalsP: "Una o dos es suficiente. Pasan a la próxima evaluación.", goal: "Meta", measure: "Cómo lo sabremos", by: "Para", addGoal: "+ Agregar meta", progress: "¿Cómo les fue con las metas anteriores?",
+    talk: "Dígalo en voz alta", talkP: "Solo hable. Le ayudamos a ordenar sus ideas.", listening: "Escuchando…", done: "Terminé", heard: "Esto es lo que escuchamos", heardP: "Corrija lo que haya salido mal, como un nombre.", sortIt: "Ordenar mis ideas", addMore: "Agregar más", type: "Prefiero escribir", talkNo: "Hablar no está disponible en este navegador. Use el micrófono del teclado.", talkPrivacy: "Use el dictado de su teléfono.",
+    goalsH: "Metas para la próxima evaluación", goalsP: "Una o dos bastan. Pasan a la próxima evaluación.", goal: "Meta", measure: "Cómo lo sabremos", by: "Para", addGoal: "+ Agregar meta", progress: "¿Cómo les fue con las metas anteriores?",
     shareH: "Revise y comparta", how: (n: string) => `¿Cómo la recibe ${n}?`, viaLink: (n: string) => `Enviar un enlace a ${n}`, viaLinkSub: "La lee, puede comentar y confirma. Sin contraseña.", inPerson: "La reviso en persona", inPersonSub: "Descárguela y marque cuando la entregó.",
     readsIn: (n: string) => `${n} la lee en`, translate: "Traducir", translating: "Traduciendo…", checkTr: "Revise la traducción. Puede cambiar lo que quiera.",
     finalize: "Finalizar y compartir", finalNote: "Al finalizar se bloquea. Un cambio después se guarda como nueva versión con una nota.", doneH: "Listo. Buen trabajo.", markDelivered: "Marcar entregada",
@@ -509,7 +515,7 @@ export function docOf(r: Review, company: string, lang: Lang = r.lang) {
   return {
     title, company, name: r.name, jobTitle: r.title, department: r.department ?? "", manager: r.managerName, hireDate: r.hireDate ?? "",
     period: `${fmtDay(r.periodStart, lang)} – ${fmtDay(r.periodEnd, lang)}`, date: fmtDay((r.finalAt ?? new Date().toISOString()).slice(0, 10), lang),
-    format: r.kind === "pip" ? "" : t.name, rated, overall: r.overall ? { value: r.overall, label: scale[r.overall - 1]?.[lang] ?? "" } : null,
+    format: r.kind === "pip" ? "" : t.name, rated, overall: (() => { const av = average(r); const n = overallOf(r) ?? r.overall; return n ? { value: av ?? n, label: scale[n - 1]?.[lang] ?? "" } : null; })(),
     written, goals, pip,
     comment: r.share?.comment ?? "",
     ack: r.share?.ackAt ? fmtDay(r.share.ackAt.slice(0, 10), lang) : r.share?.deliveredAt ? fmtDay(r.share.deliveredAt.slice(0, 10), lang) : "",

@@ -19,7 +19,7 @@ import {
   addDays, cleanPerform, daysUntil, docOf, Goal, GoalStatus, iso, Lang, negativeReviews, newId, newReview, newToken, nextDue,
   PIP_TEMPLATE, PipIssue, Review, stageOf, templateById, first,
 } from "@/lib/perform";
-import { trSrc } from "@/lib/perform";
+import { overallOf, trSrc } from "@/lib/perform";
 import { coachDraft, coachTurn, allReviews, canEdit, canOpen, ensureManagerAccess, getReview, suggestGoals, launchEmail, loadCtx, log, managerEmail, nudgeEmail, polish, putReview, roleOf, roster, send, sendSelf, shareEmail, sortTalk, sync, translate } from "@/lib/performserver";
 import { admin, caller, SERVER_LIVE } from "@/lib/server";
 import type { TeamLog } from "@/lib/team";
@@ -206,7 +206,7 @@ export async function POST(req: Request) {
     const max = r.template.scale;
     if (p.ratings) next.ratings = Object.fromEntries(Object.entries(p.ratings).filter(([k, v]) => ids.has(k) && Number.isInteger(v) && v >= 1 && v <= max));
     if (p.rateNotes) next.rateNotes = Object.fromEntries(Object.entries(p.rateNotes).filter(([k]) => ids.has(k)).map(([k, v]) => [k, s(v, 1000)]));
-    if (p.overall !== undefined) next.overall = Number.isInteger(p.overall) && p.overall! >= 1 && p.overall! <= max ? p.overall : undefined;
+    next.overall = overallOf(next); // overall is always the average of the ratings
     if (p.answers) next.answers = Object.fromEntries(Object.entries(p.answers).filter(([k]) => ids.has(k)).map(([k, v]) => [k, s(v, 4000)]));
     if (p.written) next.written = Object.fromEntries(Object.entries(p.written).filter(([k]) => ids.has(k)).map(([k, v]) => [k, s(v, 4000)]));
     if (Array.isArray(p.goals)) next.goals = p.goals.slice(0, 8).map((g) => ({ id: ID.test(String(g.id)) ? g.id : newId(), text: s(g.text, 300), measure: s(g.measure, 300), by: s(g.by, 40), status: (["not_started", "in_progress", "done", "deferred", "na"].includes(g.status) ? g.status : "not_started") as GoalStatus })) as Goal[];
