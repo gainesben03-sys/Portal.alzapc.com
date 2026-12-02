@@ -123,6 +123,18 @@ export default function Login() {
     writeTour({ role, step: 0 });
     router.push(TOUR[role][0].path);
   };
+  // Links and QR codes can skip the picker: ?go=reviews opens the manager's Reviews tab, ?go=story the start-to-finish story
+  useEffect(() => {
+    if (!DEMO_SITE || !ready || !clients.length) return;
+    const go = new URLSearchParams(window.location.search).get("go");
+    const dest: Record<string, string> = { reviews: "reviews", team: "hub" };
+    if (go === "story") return router.replace("/story");
+    if (!go || !dest[go]) return;
+    viewAs("manager");
+    writeTour(null);
+    router.replace(`/c/${bp.id}/${dest[go]}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, clients.length]);
 
   if (LIVE && !ready) return <main className="login"><p className="muted">Loading...</p></main>;
 

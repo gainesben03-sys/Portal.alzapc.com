@@ -7,6 +7,8 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ReviewDoc, useTalk } from "@/components/perform";
 import { ACK_TEXT, ACK_TEXT_PIP, Doc, Lang, SELF_Q } from "@/lib/perform";
+import { docOf } from "@/lib/perform";
+import { demoStoryReview, demoStorySelfDone } from "@/lib/performclient";
 
 type Info =
   | { mode: "self"; company: string; accent: string; logo: string | null; first: string; manager: string; lang: Lang; closed: boolean; done: boolean; answers: { q: string; a: string }[] }
@@ -36,8 +38,10 @@ export default function MyReview() {
   const demo = token === "demo" || token === "demo-review";
 
   useEffect(() => {
+    // in the start-to-finish story, Sam reads the review the manager just wrote
+    const story = token === "demo-review" ? demoStoryReview() : null;
     const sample = (): Info => (token === "demo-review"
-      ? { mode: "review", company: "Harborlight Events", accent: "#0f766e", logo: null, first: "Sam", manager: "Dana", lang: "en", doc: SAMPLE_DOC, docOther: SAMPLE_DOC_ES, otherReady: true, canTranslate: true, fileName: "Sam.Patel.2026 Performance Review", acked: false, signOff: true }
+      ? { mode: "review", company: "Harborlight Events", accent: "#0f766e", logo: null, first: "Sam", manager: "Dana", lang: "en", doc: story ? docOf(story, "Harborlight Events", "en") : SAMPLE_DOC, docOther: story ? docOf(story, "Harborlight Events", "es") : SAMPLE_DOC_ES, otherReady: true, canTranslate: true, fileName: "Sam.Patel.2026 Performance Review", acked: false, signOff: true }
       : { mode: "self", company: "Harborlight Events", accent: "#0f766e", logo: null, first: "Sam", manager: "Dana", lang: "en", closed: false, done: false, answers: [] });
     fetch(`/api/my-review/${encodeURIComponent(token)}`, { cache: "no-store" })
       .then((r) => r.json())
@@ -76,7 +80,7 @@ function Self({ info, lang, token, demo }: { info: Extract<Info, { mode: "self" 
   const [busy, setBusy] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const talk = useTalk(lang);
-  const post = (submit: boolean, answers = a) => (demo ? Promise.resolve({ ok: true }) : fetch(`/api/my-review/${encodeURIComponent(token)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "self", answers, lang, submit }) }).then((r) => r.json()).catch(() => ({ ok: false })));
+  const post = (submit: boolean, answers = a) => (demo ? (submit && demoStorySelfDone(SELF_Q.map((q, k) => ({ q: q[lang], a: answers[k] ?? "" })), lang), Promise.resolve({ ok: true })) : fetch(`/api/my-review/${encodeURIComponent(token)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "self", answers, lang, submit }) }).then((r) => r.json()).catch(() => ({ ok: false })));
   const set = (v: string) => {
     const next = a.map((x, k) => (k === i ? v : x));
     setA(next);

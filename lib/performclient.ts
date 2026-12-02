@@ -48,13 +48,56 @@ function seed(people: TeamMember[], clientId: string): Review[] {
   return out;
 }
 function getAll(people: TeamMember[], clientId: string): Review[] {
+  let r: Review[] | null = null;
   try {
     const s = localStorage.getItem(KEY);
-    if (s) return (JSON.parse(s) as Review[]);
+    if (s) r = JSON.parse(s) as Review[];
   } catch {}
-  const r = seed(people, clientId);
+  if (!r) r = seed(people, clientId);
+  // the start-to-finish story asked for Sam's review to start fresh
+  let fresh = false;
+  try { fresh = sessionStorage.getItem(STORY_FRESH) === "1"; sessionStorage.removeItem(STORY_FRESH); } catch {}
+  if (fresh) r = r.map((x) => (x.id === STORY_ID ? freshStory(x) : x));
   putAll(r);
   return r;
+}
+
+// ---------- the start-to-finish story (demo.alzapc.com/story) ----------
+// The manager gets the email, sends Sam the self-assessment, Sam answers on his phone,
+// the manager does the review, and Sam reads and signs it. All in this browser.
+const STORY_ID = "rv-demo-1";
+const STORY_FRESH = "alza-demo-story-fresh";
+function freshStory(r: Review): Review {
+  return {
+    ...r, status: "open", ratings: {}, rateNotes: {}, overall: undefined, answers: {}, written: {}, goals: [], goalUpdates: {},
+    translated: undefined, translatedAlt: undefined, self: undefined, noSelf: undefined, share: undefined, finalAt: undefined, finalBy: undefined, versions: undefined,
+    history: [{ at: new Date().toISOString(), by: "Alza", text: "Review started" }],
+  };
+}
+/** Start the story over: Sam's review goes back to nothing rated and no self-assessment sent. */
+export function demoStoryReset() {
+  try {
+    const s = localStorage.getItem(KEY);
+    if (s) putAll((JSON.parse(s) as Review[]).map((x) => (x.id === STORY_ID ? freshStory(x) : x)));
+    else sessionStorage.setItem(STORY_FRESH, "1");
+  } catch {}
+}
+/** Sam sent his answers from "his phone": they show up in the manager's review. */
+export function demoStorySelfDone(answers: { q: string; a: string }[], lang: Lang) {
+  try {
+    const s = localStorage.getItem(KEY);
+    if (!s) return;
+    const at = new Date().toISOString();
+    putAll((JSON.parse(s) as Review[]).map((x) => (x.id === STORY_ID ? { ...x, self: { ...(x.self ?? { token: newToken() }), sentAt: x.self?.sentAt ?? at, doneAt: at, answers, lang } } : x)));
+  } catch {}
+}
+/** Sam's review once the manager has finalized it, for his read-and-sign page. */
+export function demoStoryReview(): Review | null {
+  try {
+    const s = localStorage.getItem(KEY);
+    const r = s ? (JSON.parse(s) as Review[]).find((x) => x.id === STORY_ID) : null;
+    return r && r.share ? r : null;
+  } catch { return null; }
 }
 function putAll(l: Review[]) {
   try {
@@ -243,7 +286,15 @@ export async function performApi(clientId: string, body: Res, demo?: Demo): Prom
       return { ok: true, answers, goals, demo: true };
     }
     if (body.op === "sort") return { ok: true, answers: demoSort(String(body.transcript ?? ""), r.template.ask), vague: [], demo: true };
-    if (body.op === "translate") return { ok: true, fields: body.fields, demo: true };
+    if (body.op === "translate") {
+      // the demo site translates with the real AI too (rate limited); unchanged text if it can't
+      try {
+        const res = await fetch("/api/demo-ai", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "translate", fields: body.fields, to: body.to === "es" ? "es" : "en" }) });
+        const j = await res.json();
+        if (j?.ok) return { ok: true, fields: j.fields, translatedDemo: true };
+      } catch {}
+      return { ok: true, fields: body.fields, demo: true };
+    }
     if (body.op === "goals") {
       // demo: turn each "work on" point into a goal; the live People Hub writes these with AI from the same notes
       const src = [r.answers.work, r.answers.improve, r.answers.start, r.answers.skills].filter(Boolean).join(". ");

@@ -1,7 +1,7 @@
-// Public demo only: lets demo.alzapc.com show the real AI-written review draft with sample people.
+// Public demo only: lets demo.alzapc.com show the real AI-written review draft and translation with sample people.
 // No data is stored. Rate limited per visitor and per day so it can't run up the bill.
 import { NextResponse } from "next/server";
-import { coachDraft } from "@/lib/performserver";
+import { coachDraft, translate } from "@/lib/performserver";
 
 const hits = new Map<string, number[]>();
 let day = "", today = 0;
@@ -17,8 +17,14 @@ export async function POST(req: Request) {
   if (mine.length >= PER_HOUR || today >= PER_DAY) return NextResponse.json({ ok: false, reason: "limit" }, { status: 429 });
   let b: Record<string, unknown>;
   try { b = await req.json(); } catch { return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 }); }
-  if (b.op !== "coachDraft") return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
+  if (b.op !== "coachDraft" && b.op !== "translate") return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
   const s = (v: unknown, n: number) => String(v ?? "").slice(0, n);
+  if (b.op === "translate") {
+    const fields = Object.fromEntries(Object.entries((b.fields as Record<string, unknown>) ?? {}).slice(0, 30).map(([k, v]) => [s(k, 40), s(v, 2000)]));
+    hits.set(ip, [...mine, now]);
+    today++;
+    return NextResponse.json(await translate(fields, b.to === "es" ? "es" : "en"));
+  }
   const asks = (Array.isArray(b.asks) ? b.asks : []).slice(0, 8).map((a: { id?: unknown; q?: unknown }) => ({ id: s(a?.id, 24), q: s(a?.q, 200) })).filter((a) => a.id);
   const said = Object.fromEntries(Object.entries((b.said as Record<string, unknown>) ?? {}).slice(0, 10).map(([k, v]) => [s(k, 24), s(v, 2500)]));
   hits.set(ip, [...mine, now]);

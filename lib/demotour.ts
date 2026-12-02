@@ -1,6 +1,6 @@
 // The 90-second guided demo on demo.alzapc.com: pick who you are, then five stops.
-export type TourRole = "leader" | "manager" | "employee";
-export interface TourStep { path: string; title: string; text: string; sel?: string; tryIt?: string }
+export type TourRole = "leader" | "manager" | "employee" | "story";
+export interface TourStep { path: string; title: string; text: string; sel?: string; tryIt?: string; top?: boolean }
 
 export const TOUR_ROLES: { id: TourRole; label: string; blurb: string }[] = [
   { id: "manager", label: "I manage a team", blurb: "Your team's week, shoutouts and reviews" },
@@ -23,7 +23,16 @@ export const TOUR: Record<TourRole, TourStep[]> = {
     { path: "/shout/demo?wall=1", title: "The Team Wall", text: "Every shoutout lands here, plus team challenges like the Appreciation Chain and the Welcome Wagon.", tryIt: "Tap a challenge to see how it works." },
     { path: "/my-review/demo-review", title: "Your review, your language", text: "Read it in English or Spanish, add a comment, and sign off.", tryIt: "Switch to Spanish." },
   ],
+  // demo.alzapc.com/story: one review from the manager's email to the employee's sign-off
+  story: [
+    { path: "/story", title: "It starts with an email", text: "When a review opens, the manager gets this. No new app, nothing to remember.", tryIt: "Tap Open the review.", top: true },
+    { path: `${C}/reviews/rv-demo-1`, title: "Ask Sam first", text: "Four short questions go to Sam before you write a word.", sel: "details.pf-fold", tryIt: "Tap Send it now." },
+    { path: "/my-review/demo", title: "What Sam sees", text: "Sam gets an email and answers on his phone. No login, English or Spanish.", tryIt: "Answer the four questions and tap Send to Dana.", top: true },
+    { path: `${C}/reviews/rv-demo-1`, title: "Now the review", text: "Sam's answers are waiting in step 1. Rate, write a few words, set a goal.", tryIt: "Go through the five steps, then Finalize and share.", top: true },
+    { path: "/my-review/demo-review", title: "Sam gets his review", text: "He reads it in English or Spanish, adds a comment and signs off.", tryIt: "Switch to Español, then tap I've received it.", top: true },
+  ],
 };
+export const STORY_LABEL = "Start to finish";
 
 export const TOUR_KEY = "alza-demo-tour";
 export interface TourState { role: TourRole; step: number; done?: boolean }

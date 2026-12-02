@@ -3,7 +3,7 @@
 // The guided demo card: a highlight on one thing, one sentence, Next. Demo site only.
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { readTour, TOUR, TOUR_ROLES, TourState, writeTour } from "@/lib/demotour";
+import { readTour, STORY_LABEL, TOUR, TOUR_ROLES, TourState, writeTour } from "@/lib/demotour";
 
 const CALENDLY = "https://calendly.com/ben-alzapc/30min";
 
@@ -57,21 +57,27 @@ export function DemoTour() {
   if (!t) return null;
   const go = (n: number) => {
     if (n >= steps.length) return writeTour({ ...t, done: true });
+    // the story's first Next is the email's own button: it signs in as Dana and starts Sam's review fresh
+    if (t.role === "story" && t.step === 0 && n === 1) {
+      const cta = document.querySelector<HTMLElement>(".st-cta");
+      if (cta) return void cta.click();
+    }
     const next = { ...t, step: Math.max(0, n) };
     writeTour(next);
     const to = steps[next.step].path;
     if (to.split("?")[0] !== path) router.push(to);
     else if (to.includes("?") && !window.location.search) window.location.href = to; // same page, different view
   };
-  const role = TOUR_ROLES.find((r) => r.id === t.role)!;
+  const role = TOUR_ROLES.find((r) => r.id === t.role) ?? { label: STORY_LABEL };
+  const story = t.role === "story";
 
   if (t.done)
     return (
       <div className="dt-scrim" role="dialog" aria-label="That's the People Hub">
         <div className="dt-finish">
           <p className="dt-kicker">The People Hub</p>
-          <h2>Now it&apos;s yours.</h2>
-          <p>Give a shoutout, add a new hire, launch a review. Go ahead, try it out.</p>
+          <h2>{story ? "That's the whole review." : <>Now it&apos;s yours.</>}</h2>
+          <p>{story ? "From the manager's email to Sam's sign-off. About 10 minutes of the manager's time." : "Give a shoutout, add a new hire, launch a review. Go ahead, try it out."}</p>
           <button className="btn gold block" onClick={() => writeTour(null)}>Start playing</button>
           <div className="dt-row">
             <button className="btn block" onClick={() => { writeTour(null); router.push("/"); }}>See another view</button>
@@ -84,7 +90,7 @@ export function DemoTour() {
   return (
     <>
       {box && <div className="dt-ring" style={{ left: box.left - 8, top: box.top - 8, width: box.width + 16, height: box.height + 16 }} aria-hidden="true" />}
-      <div className="dt-card" role="dialog" aria-label="Guided demo">
+      <div className={`dt-card${here && step?.top ? " top" : ""}`} role="dialog" aria-label="Guided demo">
         <div className="dt-top">
           <span className="dt-kicker">{role.label} · {t.step + 1} of {steps.length}</span>
           <button className="dt-x" aria-label="End the tour" onClick={() => writeTour(null)}>×</button>
