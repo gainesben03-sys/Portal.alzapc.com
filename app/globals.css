@@ -3812,3 +3812,8 @@ body.org-dragging, body.org-dragging * { cursor: grabbing !important; user-selec
 :root.dark-main .ws-item .ws-t small { color: rgba(255,255,255,.72); opacity: 1; }
 .pf-launch-new { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 2px; }
 .ob-holdall { display: flex; flex-direction: column; gap: 4px; border-left: 0; background: #fff6e5; }
+
+/* Remove a company (Console) */
+.danger-row { margin: 40px 0 8px; padding-top: 16px; border-top: 1px solid var(--line); text-align: right; }
+.sheet .btn.danger { background: var(--red); border-color: var(--red); color: #fff; }
+.sheet .btn.danger:disabled { opacity: .45; cursor: not-allowed; }

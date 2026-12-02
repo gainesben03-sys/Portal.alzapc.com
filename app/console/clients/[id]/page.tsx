@@ -3,7 +3,7 @@
 import { complianceFor } from "@/lib/compliance";
 import { MAIL_APPS } from "@/lib/mailapp";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AlzaNav, AlzaTopbar, Sheet, Toast, useGuard, useToast } from "@/components/ui";
 import { Access, ACCESS_LABEL, ClientConfig, MODULES, PortalUser } from "@/lib/modules";
@@ -135,7 +135,10 @@ function FeatureCard({ k, title, blurb, on, onToggle, locked, status, actions, c
 export default function ClientSetup() {
   const { id } = useParams<{ id: string }>();
   const ok = useGuard("advisor");
-  const { config, patch, getClient, live } = useStore();
+  const { config, patch, getClient, live, clients } = useStore();
+  const router = useRouter();
+  const [removing, setRemoving] = useState(false);
+  const [confirmName, setConfirmName] = useState("");
   const client = getClient(id);
   const cfg = config[id];
   const toast = useToast();
@@ -451,6 +454,30 @@ export default function ClientSetup() {
             {live ? <KnowledgePanel clientId={id} onToast={toast.show} /> : <div className="card small muted">Available once the People Hub is live.</div>}
             <LevelsEditor levels={cfg.discipline?.levels} onChange={(levels) => { set({ discipline: { ...cfg.discipline, levels } }); toast.show("Levels saved"); }} />
           </>
+        )}
+
+        <div className="danger-row">
+          <button className="linklike small" style={{ color: "var(--red)" }} onClick={() => { setConfirmName(""); setRemoving(true); }}>Remove this company</button>
+        </div>
+
+        {removing && (
+          <Sheet title={`Remove ${client.name}?`} onClose={() => setRemoving(false)}>
+            <p className="small" style={{ marginTop: 0 }}>This permanently deletes {client.name} and everything in their People Hub: people and access, roster, new hires, reviews, tasks, files and history. Their sign-in links stop working. It can&apos;t be undone.</p>
+            <label className="f">Type <b>{client.name}</b> to confirm
+              <input className="f" value={confirmName} autoFocus onChange={(e) => setConfirmName(e.target.value)} placeholder={client.name} />
+            </label>
+            <div className="sheet-actions">
+              <button className="btn" onClick={() => setRemoving(false)}>Cancel</button>
+              <button className="btn danger" disabled={confirmName.trim().toLowerCase() !== client.name.trim().toLowerCase()}
+                onClick={() => {
+                  const { [id]: _gone, ...rest } = config;
+                  void _gone;
+                  patch({ clients: clients.filter((c) => c.id !== id), config: rest });
+                  setRemoving(false);
+                  router.push("/console/clients");
+                }}>Remove permanently</button>
+            </div>
+          </Sheet>
         )}
 
         {emailsOpen && (
