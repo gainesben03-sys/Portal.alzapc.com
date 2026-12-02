@@ -5,7 +5,9 @@ import { coachDraft, translate } from "@/lib/performserver";
 
 const hits = new Map<string, number[]>();
 let day = "", today = 0;
-const PER_HOUR = 12, PER_DAY = 400;
+// Raised for a live manager training (a room on one Wi-Fi counts as one visitor). Back to 12 / 400 after midnight Pacific, Dec 2 2026.
+const BOOST_UNTIL = Date.parse("2026-12-03T08:00:00Z");
+const limits = () => (Date.now() < BOOST_UNTIL ? { hour: 150, day: 1500 } : { hour: 12, day: 400 });
 
 export async function POST(req: Request) {
   if (process.env.NEXT_PUBLIC_DEMO_SITE !== "1") return NextResponse.json({ ok: false, reason: "not_demo" }, { status: 404 });
@@ -14,7 +16,8 @@ export async function POST(req: Request) {
   const d = new Date().toISOString().slice(0, 10);
   if (d !== day) { day = d; today = 0; hits.clear(); }
   const mine = (hits.get(ip) ?? []).filter((t) => now - t < 3600e3);
-  if (mine.length >= PER_HOUR || today >= PER_DAY) return NextResponse.json({ ok: false, reason: "limit" }, { status: 429 });
+  const lim = limits();
+  if (mine.length >= lim.hour || today >= lim.day) return NextResponse.json({ ok: false, reason: "limit" }, { status: 429 });
   let b: Record<string, unknown>;
   try { b = await req.json(); } catch { return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 }); }
   if (b.op !== "coachDraft" && b.op !== "translate") return NextResponse.json({ ok: false, reason: "bad_request" }, { status: 400 });
