@@ -261,7 +261,7 @@ function LookBack({ r, g, s, lang, onPatch, call, toast, onBuildPip }: { r: Revi
         ) : !s.selfAssess ? <p className="small muted">{t.selfOff}</p> : (
           <div className="pf-fold-body">
             <p className="small muted" style={{ margin: 0 }}>{self?.sentAt ? (lang === "es" ? `Enviada ${fmtDay(self.sentAt.slice(0, 10), lang)}. ${t.selfNone(f)}` : `Sent ${fmtDay(self.sentAt.slice(0, 10), lang)}. ${t.selfNone(f)}`) : t.selfNone(f)}</p>
-            {g.hasEmail ? <button className="btn sm" onClick={async () => { const x = await call({ action: "sendSelf", id: r.id }); if (x.ok) { setSelf(x.review.self); toast(lang === "es" ? "Enviada" : "Sent"); } else toast(x.reason === "no_email" ? (lang === "es" ? "No tiene correo en la lista" : "No email on the roster") : "Couldn't send it"); }}>{self?.sentAt ? (lang === "es" ? "Enviar de nuevo" : "Send again") : t.sendSelf}</button> : <p className="tiny muted">{lang === "es" ? "No tiene correo en la lista del equipo." : "No email on the team roster, so the link can't go out."}</p>}
+            {g.hasEmail ? <button className="btn sm" onClick={async () => { const x = await call({ action: "sendSelf", id: r.id }); if (x.ok) { setSelf(x.review.self); toast(lang === "es" ? "Enviada" : "Sent"); } else toast(x.reason === "no_email" ? (lang === "es" ? "No tiene correo en la lista" : "No email on the roster") : lang === "es" ? "No se pudo enviar." : "Couldn't send it"); }}>{self?.sentAt ? (lang === "es" ? "Enviar de nuevo" : "Send again") : t.sendSelf}</button> : <p className="tiny muted">{lang === "es" ? "No tiene correo en la lista del equipo." : "No email on the team roster, so the link can't go out."}</p>}
           </div>
         )}
             </div>

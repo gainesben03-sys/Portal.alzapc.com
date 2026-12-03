@@ -2,10 +2,10 @@
 
 // demo.alzapc.com/story: a review from start to finish, for manager trainings.
 // It starts with the email a manager gets when a review opens (the same words the People Hub sends),
-// then the guided card walks through Sam's self-assessment, the review and Sam's sign-off.
+// then (once they tap Open the review) the guided card walks through Sam's self-assessment, the review and Sam's sign-off.
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { readTour, writeTour } from "@/lib/demotour";
+import { writeTour } from "@/lib/demotour";
 import { demoStoryReset } from "@/lib/performclient";
 import { CLIENTS } from "@/lib/data";
 import { useStore } from "@/lib/store";
@@ -21,9 +21,8 @@ export default function Story() {
 
   useEffect(() => {
     if (!DEMO_SITE) return void router.replace("/");
-    // start the story (or keep its place if they came back to the email)
-    const t = readTour();
-    if (!t || t.role !== "story" || t.done) writeTour({ role: "story", step: 0 });
+    // the email itself has no guided card; it starts when they open the review
+    writeTour(null);
     const d = new Date();
     d.setDate(d.getDate() + 9);
     setDue(d.toLocaleDateString("en-US", { month: "long", day: "numeric" }));
@@ -37,7 +36,7 @@ export default function Story() {
     } catch {}
     demoStoryReset();
     setViewer({ kind: "client", clientId: bp.id, person: DANA });
-    writeTour({ role: "story", step: 1 });
+    writeTour({ role: "story", step: 0 });
     router.push(`/c/${bp.id}/reviews/rv-demo-1`);
   };
 

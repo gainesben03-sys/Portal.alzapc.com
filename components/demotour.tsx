@@ -57,11 +57,6 @@ export function DemoTour() {
   if (!t) return null;
   const go = (n: number) => {
     if (n >= steps.length) return writeTour({ ...t, done: true });
-    // the story's first Next is the email's own button: it signs in as Dana and starts Sam's review fresh
-    if (t.role === "story" && t.step === 0 && n === 1) {
-      const cta = document.querySelector<HTMLElement>(".st-cta");
-      if (cta) return void cta.click();
-    }
     const next = { ...t, step: Math.max(0, n) };
     writeTour(next);
     const to = steps[next.step].path;
