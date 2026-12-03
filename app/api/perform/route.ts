@@ -12,19 +12,30 @@
 //   remind { id }                email the manager now
 //   sendSelf { id }              send the employee their self-assessment now
 //   cancel { id }                cancel a review
+//   askInput { id, personId }    Get Input: email a coworker one open question (held in the Outbox like all email)
+//   cancelInput { id, inputId }  close a coworker's link
 //   settings { settings }        save the schedule, templates and who sees what (HR and review admins)
 import { NextResponse } from "next/server";
 import { logUsage, underLimit } from "@/lib/ai";
 import {
   addDays, cleanPerform, daysUntil, docOf, Goal, GoalStatus, iso, Lang, negativeReviews, newId, newReview, newToken, nextDue,
-  PIP_TEMPLATE, PipIssue, Review, stageOf, templateById, first,
+  PIP_TEMPLATE, PipIssue, Review, stageOf, templateById, first, INPUT_MAX, ReviewInput,
 } from "@/lib/perform";
 import { overallOf, trSrc } from "@/lib/perform";
-import { coachDraft, coachTurn, allReviews, canEdit, canOpen, ensureManagerAccess, getReview, suggestGoals, launchEmail, loadCtx, log, managerEmail, nudgeEmail, polish, putReview, roleOf, roster, send, sendSelf, shareEmail, sortTalk, sync, translate } from "@/lib/performserver";
+import { coachDraft, coachTurn, inputEmail, allReviews, canEdit, canOpen, ensureManagerAccess, getReview, suggestGoals, launchEmail, loadCtx, log, managerEmail, nudgeEmail, polish, putReview, roleOf, roster, send, sendSelf, shareEmail, sortTalk, sync, translate } from "@/lib/performserver";
 import { admin, caller, SERVER_LIVE } from "@/lib/server";
 import type { TeamLog } from "@/lib/team";
 
-const json = (b: object, status = 200) => NextResponse.json(b, { status, headers: { "Cache-Control": "no-store" } });
+// coworker links are keys: they never go back to the browser
+const strip = (r: Review): Review => (r.inputs ? { ...r, inputs: r.inputs.map((i) => ({ ...i, token: "" })) } : r);
+const noTokens = (b: object) => {
+  const o = b as { review?: Review; reviews?: Review[] };
+  let out = b;
+  if (o.review?.inputs) out = { ...out, review: strip(o.review) };
+  if (Array.isArray(o.reviews)) out = { ...out, reviews: o.reviews.map(strip) };
+  return out;
+};
+const json = (b: object, status = 200) => NextResponse.json(noTokens(b), { status, headers: { "Cache-Control": "no-store" } });
 const s = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/\r/g, "").slice(0, n) : "");
 const ID = /^[a-z0-9_-]{1,24}$/i;
 
@@ -194,6 +205,8 @@ export async function POST(req: Request) {
       ok: true, review: r, canEdit: canEdit(r, role), admin: role.admin, notes,
       prevGoals: past[0]?.goals ?? [], past: past.slice(0, 5).map((q) => ({ id: q.id, kind: q.kind, due: q.due, overall: q.overall, scale: q.template.scale })),
       negatives: negativeReviews(all, r.personId).length, hasEmail: !!p?.email, company: x.company,
+      // Get Input: coworkers the manager can ask (anyone active with an email, not the employee or the manager)
+      colleagues: people.filter((q) => q.active && q.email && q.id !== r.personId && q.email.toLowerCase() !== r.managerEmail).map((q) => ({ id: q.id, name: q.name, team: q.department || q.title || "" })).sort((a, c) => a.name.localeCompare(c.name)),
     });
   }
   if (!canEdit(r, role)) return json({ ok: false, reason: "forbidden" }, 403);
@@ -293,6 +306,30 @@ export async function POST(req: Request) {
     const p = (await roster(db, clientId)).find((q) => q.id === r.personId);
     const out = await sendSelf(x, r, by, p?.email);
     return json(out, out.ok ? 200 : 400);
+  }
+  if (action === "askInput") {
+    if (r.status !== "open") return json({ ok: false, reason: "locked" }, 409);
+    const live = (r.inputs ?? []).filter((i) => !i.cancelled);
+    if (live.length >= INPUT_MAX) return json({ ok: false, reason: "max" }, 400);
+    const p = (await roster(db, clientId)).find((q) => q.id === String(b.personId ?? ""));
+    if (!p || !p.active || p.id === r.personId) return json({ ok: false, reason: "not_found" }, 404);
+    const email = (p.email || "").trim().toLowerCase();
+    if (!email) return json({ ok: false, reason: "no_email" }, 400);
+    if (live.some((i) => i.personId === p.id)) return json({ ok: false, reason: "already" }, 409);
+    const inp: ReviewInput = { id: newId(), personId: p.id, name: p.name, email, team: p.department || p.title || "", token: newToken(), askedAt: new Date().toISOString(), askedBy: by };
+    const m = await send(x, email, inputEmail(x, r, inp));
+    if (!m.ok) return json({ ok: false, reason: m.reason ?? "send" }, 400);
+    const next = log({ ...r, inputs: [...(r.inputs ?? []), inp] }, by, `Asked ${p.name} for input`);
+    await putReview(db, next);
+    return json({ ok: true, review: next, held: !!(m as { held?: boolean }).held });
+  }
+  if (action === "cancelInput") {
+    const id = String(b.inputId ?? "");
+    const i = (r.inputs ?? []).find((q) => q.id === id);
+    if (!i) return json({ ok: false, reason: "not_found" }, 404);
+    const next = log({ ...r, inputs: (r.inputs ?? []).map((q) => (q.id === id ? { ...q, cancelled: true } : q)) }, by, `Closed ${i.name}'s input link`);
+    await putReview(db, next);
+    return json({ ok: true, review: next });
   }
   if (action === "cancel") {
     if (!role.admin) return json({ ok: false, reason: "forbidden" }, 403);

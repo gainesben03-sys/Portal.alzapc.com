@@ -252,6 +252,8 @@ export interface Review {
   noSelf?: boolean;
   self?: { token: string; sentAt?: string; doneAt?: string; answers?: { q: string; a: string }[]; lang?: Lang };
   share?: { token?: string; how: "link" | "person"; at: string; viewedAt?: string; ackAt?: string; comment?: string; deliveredAt?: string };
+  /** Get Input: a coworker from another team answers one open question. Only the manager and HR see it; never in the review document. */
+  inputs?: ReviewInput[];
   pip?: Pip;
   finalAt?: string;
   finalBy?: string;
@@ -259,6 +261,12 @@ export interface Review {
   history: { at: string; by: string; text: string }[];
   createdAt: string;
 }
+
+export interface ReviewInput { id: string; personId: string; name: string; email: string; team?: string; token: string; askedAt: string; askedBy: string; answer?: string; answeredAt?: string; lang?: Lang; cancelled?: boolean }
+export const INPUT_MAX = 3;
+export const INPUT_Q = { en: (mgr: string, f: string) => `What should ${mgr} know about working with ${f} this year?`, es: (mgr: string, f: string) => `¿Qué debería saber ${mgr} sobre trabajar con ${f} este año?` };
+/** The manager's view of inputs: no tokens. */
+export const inputsView = (r: Review) => (r.inputs ?? []).filter((i) => !i.cancelled).map(({ token: _t, email: _e, ...rest }) => { void _t; void _e; return rest; });
 
 export const KIND_LABEL: Record<ReviewKind, L> = {
   cycle: l("Review", "Evaluación"),

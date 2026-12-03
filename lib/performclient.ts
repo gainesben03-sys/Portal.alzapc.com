@@ -4,7 +4,7 @@
 // Public demo: the same actions run in this browser with made-up reviews, so the flow can be tried end to end.
 import {
   addDays, daysUntil, docOf, iso, Lang, negativeReviews, newId, newReview, newToken, nextDue, PerformSettings, performFor, PIP_TEMPLATE,
-  overallOf, Review, SELF_Q, stageOf, templateById,
+  overallOf, Review, SELF_Q, stageOf, templateById, INPUT_MAX, ReviewInput, first,
 } from "./perform";
 import { authHeader, LIVE } from "./supabase";
 import type { TeamLog, TeamMember } from "./team";
@@ -20,7 +20,7 @@ export type ListData = {
   pipFlags: string[];
   users: { name: string; email: string; access: string }[];
 };
-export type GetData = { review: Review; canEdit: boolean; admin: boolean; notes: { date: string; notes: string }[]; prevGoals: Review["goals"]; past: { id: string; kind: string; due: string; overall?: number; scale: 3 | 5 }[]; negatives: number; hasEmail: boolean; company: string };
+export type GetData = { colleagues?: { id: string; name: string; team: string }[]; review: Review; canEdit: boolean; admin: boolean; notes: { date: string; notes: string }[]; prevGoals: Review["goals"]; past: { id: string; kind: string; due: string; overall?: number; scale: 3 | 5 }[]; negatives: number; hasEmail: boolean; company: string };
 type Demo = { people: TeamMember[]; checkins: TeamLog[]; settings?: Partial<PerformSettings>; me: { email: string; name: string; advisor: boolean; exec: boolean }; company: string; users?: { name: string; email: string; access: string }[]; saveSettings: (s: PerformSettings) => void };
 type Res = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -258,8 +258,22 @@ export async function performApi(clientId: string, body: Res, demo?: Demo): Prom
     const past = all.filter((q) => q.personId === r.personId && q.id !== r.id && ["final", "shared", "done"].includes(q.status)).sort((x, y) => (x.due < y.due ? 1 : -1));
     const notes = demo.checkins.filter((c) => c.personId === r.personId && c.kind === "checkin" && c.notes?.trim()).map((c) => ({ date: c.date, notes: c.notes }));
     const demoNotes = notes.length ? notes : r.personId === "pp2" ? [{ date: addDays(today, -60), notes: "Counts are way faster since the new process. Asked about learning the forecasting sheet." }, { date: addDays(today, -21), notes: "Two event orders changed last minute. Sam handled it but was stressed." }] : [];
-    return { ok: true, review: r, canEdit: role.admin || r.managerEmail === role.email, admin: role.admin, notes: demoNotes, prevGoals: past[0]?.goals ?? [], past: past.map((q) => ({ id: q.id, kind: q.kind, due: q.due, overall: q.overall, scale: q.template.scale })), negatives: negativeReviews(all, r.personId).length, hasEmail: true, company: demo.company };
+    return { ok: true, review: r, canEdit: role.admin || r.managerEmail === role.email, admin: role.admin, notes: demoNotes, prevGoals: past[0]?.goals ?? [], past: past.map((q) => ({ id: q.id, kind: q.kind, due: q.due, overall: q.overall, scale: q.template.scale })), negatives: negativeReviews(all, r.personId).length, hasEmail: true, company: demo.company,
+      colleagues: demo.people.filter((q) => q.active && q.id !== r.personId && (q.email ?? "").toLowerCase() !== r.managerEmail).map((q) => ({ id: q.id, name: q.name, team: q.department || q.title || "" })).sort((x, y) => x.name.localeCompare(y.name)) };
   }
+  if (a === "askInput") {
+    const live = (r.inputs ?? []).filter((i) => !i.cancelled);
+    if (live.length >= INPUT_MAX) return { ok: false, reason: "max" };
+    const p = demo.people.find((q) => q.id === body.personId);
+    if (!p) return { ok: false, reason: "not_found" };
+    if (live.some((i) => i.personId === p.id)) return { ok: false, reason: "already" };
+    // the demo answers right away so the flow can be seen end to end
+    const answer = `${first(r.name)} is easy to work with across teams. When plans changed last minute, ${first(r.name)} kept us in the loop and we still delivered on time. A heads-up a little earlier when things look tight would help us plan.`;
+    const at = new Date().toISOString();
+    const inp: ReviewInput = { id: newId(), personId: p.id, name: p.name, email: p.email ?? "", team: p.department || p.title || "", token: newToken(), askedAt: at, askedBy: demo.me.name, answer, answeredAt: at, lang: "en" };
+    return { ok: true, review: save(log({ ...r, inputs: [...(r.inputs ?? []), inp] }, `Asked ${p.name} for input`)) };
+  }
+  if (a === "cancelInput") return { ok: true, review: save(log({ ...r, inputs: (r.inputs ?? []).map((q) => (q.id === body.inputId ? { ...q, cancelled: true } : q)) }, "Closed an input link")) };
   if (a === "save") {
     if (r.status !== "open") return { ok: false, reason: "locked" };
     const p = body.patch as Partial<Review>;

@@ -324,6 +324,16 @@ export function selfEmail(x: Ctx, r: Review, token: string, lang: Lang) {
   return { subject, ...mail(x.brand, subject, body, { label: es ? "Empezar" : "Start", url: `${PORTAL_URL}/my-review/${token}` }) };
 }
 
+export function inputEmail(x: Ctx, r: Review, i: { name: string; token: string }) {
+  const mgr = first(r.managerName), f = first(r.name);
+  const subject = `${mgr} would like your input on ${f}`;
+  const body = [
+    `Hi ${first(i.name)}, ${mgr} is getting ready for ${f}'s review and would value a few lines from you. It's one question and takes about a minute.`,
+    `Only ${mgr} and HR see your answer. Puede contestar en español.`,
+  ];
+  return { subject, ...mail(x.brand, subject, body, { label: "Share your input", url: `${PORTAL_URL}/input/${i.token}` }) };
+}
+
 export function shareEmail(x: Ctx, r: Review, token: string) {
   const es = r.lang === "es";
   const pip = r.kind === "pip";

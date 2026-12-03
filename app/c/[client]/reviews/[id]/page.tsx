@@ -12,7 +12,7 @@ import { LangSwitch, ReviewDoc, StageChip, useDemo, useLang, useLiveTalk } from 
 import { useStore } from "@/lib/store";
 import { downloadDocx } from "@/lib/docx";
 import {
-  addDays, average, docOf, SELF_Q, isNegative, docText, first, reviewFileName, translatedFrom, trFields, trSrc, fmtDay, Goal, GOAL_STATUS, GoalStatus, KIND_LABEL, Lang, newId, PerformSettings, pipCheckins, Review, SCALE, stageOf, StepId, stepsFor, T,
+  addDays, average, docOf, SELF_Q, INPUT_MAX, INPUT_Q, isNegative, docText, first, reviewFileName, translatedFrom, trFields, trSrc, fmtDay, Goal, GOAL_STATUS, GoalStatus, KIND_LABEL, Lang, newId, PerformSettings, pipCheckins, Review, SCALE, stageOf, StepId, stepsFor, T,
 } from "@/lib/perform";
 import { GetData, performApi } from "@/lib/performclient";
 
@@ -179,10 +179,61 @@ function CloseReview({ lang, call, id, name, back }: { lang: Lang; call: Call; i
 type Call = (b: Record<string, unknown>) => Promise<Record<string, any>>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 // ---------- 1. look back ----------
+function GetInput({ r, g, lang, call, toast, onPatch }: { r: Review; g: GetData; lang: Lang; call: Call; toast: (m: string) => void; onPatch: (p: Partial<Review>) => void }) {
+  const es = lang === "es";
+  const f = first(r.name), mgr = first(r.managerName);
+  const inputs = (r.inputs ?? []).filter((i) => !i.cancelled);
+  const asked = new Set(inputs.map((i) => i.personId));
+  const choices = (g.colleagues ?? []).filter((c) => !asked.has(c.id));
+  const [pick, setPick] = useState("");
+  const [busy, setBusy] = useState(false);
+  const canAsk = g.canEdit && r.status === "open" && inputs.length < INPUT_MAX;
+  const ask = async () => {
+    if (!pick) return;
+    setBusy(true);
+    const x = await call({ action: "askInput", id: r.id, personId: pick });
+    setBusy(false);
+    if (x.ok) { onPatch({ inputs: x.review.inputs }); setPick(""); toast(x.held ? (es ? "Listo. RR. HH. lo enviará." : "Done. HR will send it.") : es ? "Enviado" : "Sent"); }
+    else toast(x.reason === "no_email" ? (es ? "No tiene correo en la lista" : "No email on the roster") : x.reason === "max" ? (es ? "Máximo 3 personas" : "Up to 3 people") : es ? "No se pudo enviar." : "Couldn't send it");
+  };
+  return (
+    <div className="pf-prep-body">
+      {inputs.map((i) => (
+        <div key={i.id} className="pf-input">
+          <div className="pf-input-h">
+            <b>{i.name}</b>
+            <span className="tiny muted">{i.team ? `${i.team} · ` : ""}{i.answeredAt ? fmtDay(i.answeredAt.slice(0, 10), lang) : es ? "Esperando respuesta" : "Waiting"}</span>
+          </div>
+          {i.answeredAt && i.answer ? <TrText as="p" className="small pf-input-a" text={i.answer} to={lang} /> : g.canEdit && r.status === "open" ? (
+            <button className="linklike tiny" onClick={async () => { const x = await call({ action: "cancelInput", id: r.id, inputId: i.id }); if (x.ok) onPatch({ inputs: x.review.inputs }); }}>{es ? "Cancelar la solicitud" : "Cancel the ask"}</button>
+          ) : null}
+        </div>
+      ))}
+      {canAsk && (
+        <>
+          <p className="small muted" style={{ margin: 0 }}>{es ? `Pida a alguien de otra área que trabaja con ${f} una respuesta a una pregunta:` : `Ask someone from another team who works with ${f} one question:`} <i>{INPUT_Q[lang](mgr, f)}</i></p>
+          <div className="pf-input-ask">
+            <select className="f" value={pick} onChange={(e) => setPick(e.target.value)} aria-label={es ? "Persona" : "Person"}>
+              <option value="">{es ? "Elija a una persona" : "Choose a person"}</option>
+              {choices.map((c) => <option key={c.id} value={c.id}>{c.name}{c.team ? ` · ${c.team}` : ""}</option>)}
+            </select>
+            <button className="btn sm" disabled={!pick || busy} onClick={ask}>{busy ? (es ? "Enviando…" : "Sending…") : es ? "Enviar" : "Send"}</button>
+          </div>
+        </>
+      )}
+      <span className="tiny muted">{es ? "Solo usted y RR. HH. ven las respuestas. No aparecen en la evaluación." : "Only you and HR see answers. They don't go in the review."}</span>
+    </div>
+  );
+}
+
 function LookBack({ r, g, s, lang, onPatch, call, toast, onBuildPip }: { r: Review; g: GetData; s: PerformSettings; lang: Lang; onPatch: (p: Partial<Review>) => void; call: Call; toast: (m: string) => void; onBuildPip: () => void }) {
   const t = T[lang];
   const f = first(r.name);
   const [self, setSelf] = useState(r.self);
+  const [open, setOpen] = useState<"self" | "input" | null>(null);
+  const es = lang === "es";
+  const inputs = (r.inputs ?? []).filter((i) => !i.cancelled);
+  const inIn = inputs.filter((i) => i.answeredAt).length;
   return (
     <>
       <h2 className="pf-h">{r.kind === "pip" ? (lang === "es" ? "Antes de empezar el plan" : "Before you build the plan") : t.lookH}</h2>
@@ -190,23 +241,35 @@ function LookBack({ r, g, s, lang, onPatch, call, toast, onBuildPip }: { r: Revi
       {r.kind !== "pip" && g.negatives >= s.pipAfter && g.admin && (
         <div className="pf-flag"><span className="grow">{t.pipSuggest(r.name, g.negatives)}</span><button className="btn sm" onClick={onBuildPip}>{t.buildPip}</button></div>
       )}
-      <div className="pf-look">
-        {r.kind !== "pip" && (
-          <details className="pf-fold" open>
-            <summary>
-              <span className="pf-fold-t">{t.selfH(f)}</span>
-              <span className="pf-fold-m">{self?.doneAt && self.answers?.length ? (lang === "es" ? `${self.answers.length} respuestas` : `${self.answers.length} answers`) : lang === "es" ? "Pendiente" : "Not in yet"}</span>
-            </summary>
-            {self?.doneAt && self.answers?.length ? (
-              <dl className="pf-qa-list">{self.answers.map((a) => <div key={a.q} className="pf-qa"><dt>{SELF_Q.find((x) => x.en === a.q || x.es === a.q)?.[lang] ?? a.q}</dt><dd>{a.a ? <TrText text={a.a} to={lang} /> : "—"}</dd></div>)}</dl>
-            ) : !s.selfAssess ? <p className="small muted">{t.selfOff}</p> : (
-              <div className="pf-fold-body">
-                <p className="small muted" style={{ margin: 0 }}>{self?.sentAt ? (lang === "es" ? `Enviada ${fmtDay(self.sentAt.slice(0, 10), lang)}. ${t.selfNone(f)}` : `Sent ${fmtDay(self.sentAt.slice(0, 10), lang)}. ${t.selfNone(f)}`) : t.selfNone(f)}</p>
-                {g.hasEmail ? <button className="btn sm" onClick={async () => { const x = await call({ action: "sendSelf", id: r.id }); if (x.ok) { setSelf(x.review.self); toast(lang === "es" ? "Enviada" : "Sent"); } else toast(x.reason === "no_email" ? (lang === "es" ? "No tiene correo en la lista" : "No email on the roster") : "Couldn't send it"); }}>{self?.sentAt ? (lang === "es" ? "Enviar de nuevo" : "Send again") : t.sendSelf}</button> : <p className="tiny muted">{lang === "es" ? "No tiene correo en la lista del equipo." : "No email on the team roster, so the link can't go out."}</p>}
-              </div>
-            )}
-          </details>
+      {r.kind !== "pip" && (
+        <div className="pf-prep">
+          <span className="pf-prep-k">{es ? "Preparación" : "Review prep"}</span>
+          <div className="pf-prep-row">
+            <button className={`pf-prep-tile${open === "self" ? " on" : ""}`} aria-expanded={open === "self"} onClick={() => setOpen(open === "self" ? null : "self")}>
+              <b>{es ? "Autoevaluación" : "Self-review"}</b>
+              <span className={self?.doneAt ? "ok" : ""}>{self?.doneAt && self.answers?.length ? (es ? `Lista · ${self.answers.length} respuestas` : `In · ${self.answers.length} answers`) : self?.sentAt ? (es ? "Enviada" : "Sent") : es ? "Pendiente" : "Not in yet"}</span>
+            </button>
+            <button className={`pf-prep-tile${open === "input" ? " on" : ""}`} aria-expanded={open === "input"} onClick={() => setOpen(open === "input" ? null : "input")}>
+              <b>{es ? "Pedir opiniones" : "Get Input"}</b>
+              <span className={inIn ? "ok" : ""}>{inputs.length ? (es ? `${inIn} de ${inputs.length} recibidas` : `${inIn} of ${inputs.length} in`) : es ? "Opcional" : "Optional"}</span>
+            </button>
+          </div>
+          {open === "self" && (
+            <div className="pf-prep-body">
+        {self?.doneAt && self.answers?.length ? (
+          <dl className="pf-qa-list">{self.answers.map((a) => <div key={a.q} className="pf-qa"><dt>{SELF_Q.find((x) => x.en === a.q || x.es === a.q)?.[lang] ?? a.q}</dt><dd>{a.a ? <TrText text={a.a} to={lang} /> : "—"}</dd></div>)}</dl>
+        ) : !s.selfAssess ? <p className="small muted">{t.selfOff}</p> : (
+          <div className="pf-fold-body">
+            <p className="small muted" style={{ margin: 0 }}>{self?.sentAt ? (lang === "es" ? `Enviada ${fmtDay(self.sentAt.slice(0, 10), lang)}. ${t.selfNone(f)}` : `Sent ${fmtDay(self.sentAt.slice(0, 10), lang)}. ${t.selfNone(f)}`) : t.selfNone(f)}</p>
+            {g.hasEmail ? <button className="btn sm" onClick={async () => { const x = await call({ action: "sendSelf", id: r.id }); if (x.ok) { setSelf(x.review.self); toast(lang === "es" ? "Enviada" : "Sent"); } else toast(x.reason === "no_email" ? (lang === "es" ? "No tiene correo en la lista" : "No email on the roster") : "Couldn't send it"); }}>{self?.sentAt ? (lang === "es" ? "Enviar de nuevo" : "Send again") : t.sendSelf}</button> : <p className="tiny muted">{lang === "es" ? "No tiene correo en la lista del equipo." : "No email on the team roster, so the link can't go out."}</p>}
+          </div>
         )}
+            </div>
+          )}
+          {open === "input" && <GetInput r={r} g={g} lang={lang} call={call} toast={toast} onPatch={onPatch} />}
+        </div>
+      )}
+      <div className="pf-look">
         <details className="pf-fold" open={g.notes.length > 0}>
           <summary>
             <span className="pf-fold-t">{t.notesH}</span>
