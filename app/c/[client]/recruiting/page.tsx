@@ -298,11 +298,16 @@ export default function Recruiting() {
                                 </>
                               )}
                             </div>
+                            {!c.hidden && !c.cleared && c.decision !== "pass" && canEdit && config[clientId]?.modules.hires && (() => {
+                              const h = hires.find((x) => x.clientId === clientId && x.name.trim().toLowerCase() === c.name.trim().toLowerCase());
+                              return h ? (
+                                <Link href={`/c/${clientId}/hires/${h.id}`} className="cc-offer done">In onboarding · {h.status} →</Link>
+                              ) : (
+                                <Link href={`/c/${clientId}/hires/new?candidate=${c.id}`} className="btn sm cc-offer">Move to offer</Link>
+                              );
+                            })()}
                             <div className="cc-more">
                               {!c.hidden && !c.cleared && c.decision && <button className="linklike tiny" onClick={() => setFb(c)}>{c.feedback ? "Edit note" : "Add a note"}</button>}
-                              {!c.hidden && !c.cleared && (c.decision === "offer" || c.decision === "advance") && config[clientId]?.modules.hires && (viewer?.kind === "advisor" || me?.access === "exec") && !hires.some((h) => h.clientId === clientId && h.name === c.name) && (
-                                <Link href={`/c/${clientId}/hires/new?candidate=${c.id}`} className="linklike tiny">Start the hire</Link>
-                              )}
                               {isAdvisor && c.pitch && live && <button className="linklike tiny" disabled={!!briefing} onClick={() => writeBriefs([c.id], "Rewriting the summary…")}>Rewrite summary</button>}
                               {isAdvisor && <button className="linklike tiny" onClick={() => setRemoving(c)}>{c.cleared ? "Delete" : "Clear"}</button>}
                               <span className="tiny muted">{c.stage}</span>

@@ -23,14 +23,25 @@ function NewHireInner() {
   const [err, setErr] = useState("");
   const toast = useToast();
 
-  // Coming from Recruiting: start with the finalist's name and the role.
+  // Coming from Recruiting (Move to offer): bring over everything the candidate and the role already have.
   const candId = q.get("candidate");
+  const cand = candId ? candidates.find((x) => x.id === candId) : undefined;
   useEffect(() => {
-    if (!candId) return;
-    const c = candidates.find((x) => x.id === candId);
-    const r = c && roles.find((x) => x.id === c.roleId);
-    if (c) setV((x) => ({ ...x, name: x.name || c.name, title: x.title || r?.title || "" }));
-  }, [candId, candidates, roles]);
+    if (!cand) return;
+    const r = roles.find((x) => x.id === cand.roleId);
+    setV((x) => ({
+      ...x,
+      name: x.name || cand.name,
+      firstName: x.firstName || cand.name.trim().split(/\s+/)[0] || "",
+      title: x.title || r?.title || "",
+      managerName: x.managerName || r?.hiringManager?.name || "",
+      managerTitle: x.managerTitle || r?.hiringManager?.role || "",
+      personalEmail: x.personalEmail || cand.pitch?.email || "",
+      cell: x.cell || cand.pitch?.phone || "",
+      location: x.location || r?.location || "",
+      jd: x.jd || r?.description || "",
+    }));
+  }, [cand, roles]);
 
   if (!ok || !client || !cfg) return null;
   const isAdvisor = viewer?.kind === "advisor";
@@ -58,7 +69,8 @@ function NewHireInner() {
       createdAt: now,
       history: [{ at: now, by: who, text: isAdvisor ? "Hire started" : `${who} started the hire. Next: the offer letter.` }],
     };
-    patch({ hires: [...hires, h] });
+    // the candidate moves to "offer" on the Recruiting page too
+    patch(cand ? { hires: [...hires, h], candidates: candidates.map((c) => (c.id === cand.id ? { ...c, decision: "offer" as const, decidedAt: c.decision === "offer" ? c.decidedAt : now, stage: "Offer" } : c)) } : { hires: [...hires, h] });
     if (!isAdvisor) {
       notice({ clientId, kind: "hire", text: `${who} started a hire: ${h.name} (${h.title})`, href: `/c/${clientId}/hires/${h.id}` });
       notifyBen(
@@ -76,6 +88,7 @@ function NewHireInner() {
       <main className="wrap wide">
         <Link href={`/c/${clientId}/hires`} className="small" style={{ color: "var(--blue)" }}>← New hires</Link>
         <h1 style={{ marginTop: 8 }}>New hire</h1>
+        {cand && <p className="hire-from small">From Recruiting: {cand.name}&apos;s contact details, the role, manager and location are filled in. Add the start date and pay, then save to put {cand.name.split(" ")[0]} on the onboarding tracker.</p>}
         <p className="small muted" style={{ marginTop: -4 }}>
           {isAdvisor
             ? "Everything the offer letter, agreement and welcome emails need. Fill in what you have; the checks show what's still missing."
