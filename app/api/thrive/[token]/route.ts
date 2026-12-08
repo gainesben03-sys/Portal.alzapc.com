@@ -1,0 +1,35 @@
+// Public: Alza Thrive for one company. No sign-in. Only works while the company has Thrive turned on.
+// GET: company, today's library, this month's theme.   POST { event: "visit" | "start" | "complete", item }: counts only.
+import { NextResponse } from "next/server";
+import { libraryFor, themeFor } from "@/lib/thrive";
+import { clientByThriveToken, logThrive, readThrive, ThriveEvent, withAudio } from "@/lib/thriveserver";
+import { admin, SERVER_LIVE } from "@/lib/server";
+
+const H = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" };
+const json = (b: object, status = 200) => NextResponse.json(b, { status, headers: H });
+const todayLA = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+
+export async function GET(_req: Request, { params }: { params: Promise<{ token: string }> }) {
+  if (!SERVER_LIVE) return json({ ok: false, reason: "demo" }, 404);
+  const { token } = await params;
+  const db = admin();
+  const c = await clientByThriveToken(db, token);
+  if (!c) return json({ ok: false, reason: "not_found" }, 404);
+  if (!c.on) return json({ ok: false, reason: "off" }, 404);
+  const set = await readThrive(db);
+  const today = todayLA();
+  const list = await withAudio(db, libraryFor(set, c.id, today));
+  return json({ ok: true, company: { name: c.name, accent: c.accent, logo: c.logo }, today, list, featured: set.featured, theme: themeFor(set, Number(today.slice(5, 7))) });
+}
+
+export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {
+  if (!SERVER_LIVE) return json({ ok: false, reason: "demo" }, 404);
+  const { token } = await params;
+  let b: { event?: string; item?: string };
+  try { b = await req.json(); } catch { return json({ ok: false }, 400); }
+  const db = admin();
+  const c = await clientByThriveToken(db, token);
+  if (!c || !c.on) return json({ ok: false }, 404);
+  await logThrive(db, c.id, b.event as ThriveEvent, String(b.item ?? "home")).catch(() => {});
+  return json({ ok: true });
+}

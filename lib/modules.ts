@@ -4,7 +4,7 @@ import { addBusinessDays, Person, today, toISO } from "./data";
 import type { Hire } from "./hires";
 import { SEED_PRACTICE } from "./practice";
 
-export type ModuleKey = "recruiting" | "resources" | "wellness" | "board" | "hires" | "training" | "recognition" | "leave" | "offboarding" | "properties" | "perform" | "compliance" | "pulse";
+export type ModuleKey = "recruiting" | "resources" | "wellness" | "board" | "hires" | "training" | "recognition" | "leave" | "offboarding" | "properties" | "perform" | "compliance" | "pulse" | "thrive";
 
 /** Which pages each access level can open. Executives see everything, including Team. */
 export function canSee(access: Access | undefined, page: ModuleKey | "projects" | "team"): boolean {
@@ -17,6 +17,7 @@ export const MODULES: { key: ModuleKey; label: string; blurb: string }[] = [
   { key: "recruiting", label: "Recruiting", blurb: "Open roles, candidates and hiring feedback" },
   { key: "resources", label: "Resources", blurb: "Templates, guides and deliverables shared by Alza" },
   { key: "wellness", label: "Wellness", blurb: "Benefits and wellbeing programs by pillar" },
+  { key: "thrive", label: "Alza Thrive", blurb: "Move + Reset: guided breathing, short meditations, stretches and walks for employees. No sign-in, nothing tracked about anyone." },
   { key: "board", label: "Messages", blurb: "A message thread with HR, under Ask HR" },
   { key: "recognition", label: "Team Wall", blurb: "Shoutouts by QR code, text or the People Hub, plus birthdays, work anniversaries and new starters, on one wall everyone can react to. Every shoutout is screened first" },
   { key: "leave", label: "Leave center", blurb: "Leave of absence tracking for HR admins only: cases, deadlines, documents, reminders and return to work. HR picks who the HR admins are" },
@@ -144,6 +145,7 @@ export interface ClientConfig {
   onboarding?: Partial<import("./hires").OnboardingSettings>;
   tiles?: string[]; // default dashboard for everyone at this client (set by HR)
   rosterColumns?: Record<string, string>; // the last roster upload's column matches, reused next time
+  thrive?: import("./thrive").ThriveCompanySettings; // Alza Thrive: the optional monthly note (off unless HR turns it on)
   softAsks?: boolean; // show the quiet referral / add-on lines (default on)
   videoScreening?: boolean; // add-on: pitch links on Recruiting roles
   recognition?: import("./recognition").RecognitionSettings; // Shoutouts: QR link, values, texting number
@@ -338,7 +340,7 @@ export function seedModules() {
     blueprint: {
       huddle: { cadence: "weekly", day: 1, recipients: ["alex@example.com", "priya@example.com"], skipIfQuiet: true, bundleReminders: true, personalNote: "" },
       recognition: { token: "DemoShoutoutLink000000", values: ["Teamwork", "Safety first", "Above and beyond", "Customer first", "Ownership"], smsNumber: "+14155550123", notifyManagers: true, showWall: true, monthly: { on: true } },
-      modules: { recruiting: true, resources: true, wellness: true, board: true, hires: true, training: true, recognition: true, leave: true, offboarding: true, properties: false , perform: true, compliance: true, pulse: true },
+      modules: { recruiting: true, resources: true, wellness: true, board: true, hires: true, training: true, recognition: true, leave: true, offboarding: true, properties: false , perform: true, compliance: true, pulse: true, thrive: true },
       videoScreening: true,
       accent: "#2b3ff5",
       logo: "/blueprint-logo.png",
@@ -353,7 +355,7 @@ export function seedModules() {
     },
     harbor: {
       huddle: { cadence: "weekly", day: 1, recipients: ["sam@example.com"], skipIfQuiet: true, bundleReminders: true, personalNote: "" },
-      modules: { recruiting: false, resources: true, wellness: false, board: true, hires: true, training: false, recognition: false, leave: false, offboarding: false, properties: false , perform: false, compliance: false, pulse: false },
+      modules: { recruiting: false, resources: true, wellness: false, board: true, hires: true, training: false, recognition: false, leave: false, offboarding: false, properties: false , perform: false, compliance: false, pulse: false, thrive: false },
       accent: "#6b8c6b",
       codes: [],
       escalationEmail: "sam@example.com",
@@ -361,7 +363,7 @@ export function seedModules() {
     },
     northgate: {
       huddle: { cadence: "weekly", day: 1, recipients: ["rae@example.com"], skipIfQuiet: true, bundleReminders: true, personalNote: "" },
-      modules: { recruiting: false, resources: true, wellness: true, board: true, hires: true, training: false, recognition: false, leave: false, offboarding: false, properties: false , perform: false, compliance: false, pulse: false },
+      modules: { recruiting: false, resources: true, wellness: true, board: true, hires: true, training: false, recognition: false, leave: false, offboarding: false, properties: false , perform: false, compliance: false, pulse: false, thrive: false },
       accent: "#4a7ab5",
       codes: [],
       escalationEmail: "rae@example.com",
@@ -372,7 +374,7 @@ export function seedModules() {
     },
     bayside: {
       huddle: { cadence: "weekly", day: 1, recipients: ["morgan@example.com"], skipIfQuiet: true, bundleReminders: true, personalNote: "" },
-      modules: { recruiting: true, resources: true, wellness: false, board: true, hires: true, training: false, recognition: false, leave: false, offboarding: false, properties: true , perform: false, compliance: false, pulse: false },
+      modules: { recruiting: true, resources: true, wellness: false, board: true, hires: true, training: false, recognition: false, leave: false, offboarding: false, properties: true , perform: false, compliance: false, pulse: false, thrive: false },
       accent: "#1d4f7a",
       codes: [],
       escalationEmail: "morgan@example.com",
@@ -391,7 +393,7 @@ export function seedModules() {
     },
     cedar: {
       huddle: { cadence: "weekly", day: 1, recipients: ["jo@example.com"], skipIfQuiet: true, bundleReminders: true, personalNote: "" },
-      modules: { recruiting: true, resources: false, wellness: false, board: true, hires: true, training: false, recognition: false, leave: false, offboarding: false, properties: false , perform: false, compliance: false, pulse: false },
+      modules: { recruiting: true, resources: false, wellness: false, board: true, hires: true, training: false, recognition: false, leave: false, offboarding: false, properties: false , perform: false, compliance: false, pulse: false, thrive: false },
       accent: "#8a6d3b",
       codes: [],
       escalationEmail: "jo@example.com",

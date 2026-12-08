@@ -20,6 +20,8 @@ import { pitchDeleteOn } from "@/lib/pitch";
 import { addDaysISO, type Brand, type OnboardingSettings, firstDayEmail, forCompany, Hire, hireCompany, listEmail, onboardingFor, senderFor, stageIndex, welcomeEmail } from "@/lib/hires";
 import { anniversary, cleanCell, nextYearly, TeamLog, TeamMember, teamFor, weekItems } from "@/lib/team";
 import { emailLogoUrl, accountBrand } from "@/lib/brand";
+import { readThrive, thriveNoteEmail, thriveUrl } from "@/lib/thriveserver";
+import { themeFor } from "@/lib/thrive";
 import { dueReminders, stepsFor } from "@/lib/tracker";
 import { introReviewEmail, introStyleOf, reviewOn, execHeadsUpEmail, execOn, mgrOn, mgrSignedEmail, mgrStageEmail, mgrStageSendDay, stagesFor, withPage, buddyNudgeDone, buddyOn, HireXp, introDay, introEmail, introOn, linkEmail, newToken, nudgeDay, nudgeEmail, nudgesFor, xpOn } from "@/lib/experience";
 import { buildManagerWeek, buildSnapshot, PeopleData, peopleItems } from "@/lib/peopleupdates";
@@ -638,6 +640,24 @@ async function daily(req: Request) {
       const sender = celebrateSender(rec, c.name);
       for (let k = 0; k < to.length; k += 8)
         await Promise.all(to.slice(k, k + 8).map((e) => once(`${key}:${e}`, () => sendEmail({ to: [e], subject: mail.subject, html: mail.html, text: mail.text, ...sender }))));
+    }
+  }
+
+  // ---------- 6c. Alza Thrive: the optional monthly note, only where HR turned it on (off by default)
+  if (!peopleR.error) {
+    const people = rows(peopleR) as unknown as TeamMember[];
+    const dISO = localTodayISO();
+    const dd = Number(dISO.slice(8, 10));
+    const thrive = clientsR.data?.some((c) => (c.config as ClientConfig | null)?.modules?.thrive && (c.config as ClientConfig | null)?.thrive?.email) ? await readThrive(db) : null;
+    for (const c of thrive ? clientsR.data ?? [] : []) {
+      const cfg = (c.config ?? {}) as ClientConfig;
+      if (!cfg.modules?.thrive || !cfg.thrive?.email || dd !== (cfg.thrive.emailDay ?? 1)) continue;
+      const to = [...new Set(people.filter((p) => p.clientId === c.id && p.active !== false && p.email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email.trim())).map((p) => p.email!.trim().toLowerCase()))];
+      if (!to.length) continue;
+      const mail = thriveNoteEmail({ brand: accountBrand(c.id, c.name, cfg, PORTAL_URL), theme: themeFor(thrive!, Number(dISO.slice(5, 7))), url: thriveUrl(c.id) });
+      const key = `thrive:${c.id}:${dISO.slice(0, 7)}`;
+      for (let k = 0; k < to.length; k += 8)
+        await Promise.all(to.slice(k, k + 8).map((e) => once(`${key}:${e}`, () => sendEmail({ to: [e], subject: mail.subject, html: mail.html, text: mail.text, clientId: c.id }))));
     }
   }
 

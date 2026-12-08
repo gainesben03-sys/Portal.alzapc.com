@@ -87,6 +87,7 @@ const ICON: Record<string, string> = {
   training: "M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z",
   resources: "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z",
   wellness: "M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10zM2 21c0-3 1.9-5.4 5.1-6",
+  thrive: "M12 21c-4-2.5-7-5.6-7-9.5A4.5 4.5 0 0 1 12 8a4.5 4.5 0 0 1 7 3.5c0 3.9-3 7-7 9.5zM12 8V3M9 5h6",
   board: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
   askHr: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01",
   softAsks: "M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4",
@@ -246,6 +247,13 @@ export default function ClientSetup() {
             <div className="set-grid">
               <FeatureCard k="resources" title="Resources" blurb={blurb("resources")} on={mod("resources")} onToggle={toggle("resources")} actions={[{ label: "Open resources", href: `/c/${id}/resources` }]} />
               <FeatureCard k="wellness" title="Wellness" blurb={blurb("wellness")} on={mod("wellness")} onToggle={toggle("wellness")} />
+              <FeatureCard k="thrive" title="Alza Thrive" blurb={blurb("thrive")} on={mod("thrive")} onToggle={toggle("thrive")}
+                actions={[{ label: "Open Thrive", href: `/c/${id}/thrive` }, { label: "Manage content", href: "/console/thrive" }]}>
+                <label className="fc-sub">
+                  <input type="checkbox" checked={!!cfg.thrive?.email} onChange={(e) => { set({ thrive: { ...cfg.thrive, email: e.target.checked } }); toast.show(e.target.checked ? "Monthly Thrive note on. It waits in the Outbox each month." : "Monthly Thrive note off"); }} />
+                  <span><b>Monthly Thrive note</b><br /><span className="tiny muted">One short email to employees on the 1st with the month&apos;s theme and a link. Off unless you turn it on. Waits in the Outbox for your OK.</span></span>
+                </label>
+              </FeatureCard>
               <FeatureCard k="board" title="Messages" blurb={blurb("board")} on={mod("board")} onToggle={toggle("board")} />
               <FeatureCard k="softAsks" title="Referral and add-on lines" blurb="A quiet line on their dashboard inviting intros. Shows a hiring line only if Recruiting is off." on={cfg.softAsks !== false} onToggle={(v) => set({ softAsks: v })} />
             </div>

@@ -243,12 +243,12 @@ function ThriveStrip({ r, lang, token, demo, partner }: { r: PauseRitual; lang: 
                 <small>{t.private(who || "the coach")}</small>
               </>
             ) : demo ? (
-              <Link className="pz-th-cta" href="/thrive/demo#financial">{t.book}{who ? ` · ${who}` : ""}</Link>
+              <Link className="pz-th-cta" href="/perks/demo#financial">{t.book}{who ? ` · ${who}` : ""}</Link>
             ) : (
               <span className="pz-th-soon">{t.soon}</span>
             )
           ) : demo ? (
-            <Link className="pz-th-cta" href={p === "connection" ? "/shout/demo" : "/thrive/demo#physical"}>{t.open}</Link>
+            <Link className="pz-th-cta" href={p === "connection" ? "/shout/demo" : "/thrive/demo"}>{t.open}</Link>
           ) : null}
         </div>
       ))}
