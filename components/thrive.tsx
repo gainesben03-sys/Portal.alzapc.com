@@ -9,13 +9,17 @@ import {
   LIBRARY, libraryFor, Look, MOVE_CATS, MoveCat, Need, NEEDS, NOTE, RESET_CATS, ResetCat, SoundId, SOUNDS, Theme, themeFor,
 } from "@/lib/thrive";
 import { DEMO_ACCENT, DEMO_COMPANY } from "@/lib/state";
+import { COACH_NOTE, PILLAR, ThriveCompanySettings, ThriveExtras } from "@/lib/thrive";
+import { DEFAULT_PARTNER, PAUSE_SEED, published } from "@/lib/pause";
+import { DEMO_CELEBRATE, DEMO_SHOUTS } from "@/lib/shoutdemo";
+import { shortName } from "@/lib/recognition";
 import { LIVE } from "@/lib/supabase";
 import { sound, voice } from "./thrivesound";
 
 type Company = { name: string; accent: string; logo: string | null };
-type Data = { company: Company; list: Experience[]; today: string; theme: Theme; featured: { from: string; id: string }[] };
+type Data = { company: Company; list: Experience[]; today: string; theme: Theme; featured: { from: string; id: string }[]; extras: ThriveExtras };
 type Route =
-  | { v: "home" } | { v: "move" } | { v: "reset" } | { v: "saved" } | { v: "sounds" } | { v: "challenge" }
+  | { v: "home" } | { v: "move" } | { v: "reset" } | { v: "saved" } | { v: "sounds" } | { v: "challenge" } | { v: "money" } | { v: "together" }
   | { v: "need"; need: Need } | { v: "x"; id: string } | { v: "breathe"; pattern?: BreathId; min?: number };
 
 const store = {
@@ -29,7 +33,8 @@ const mins = (n: number) => `${n} min`;
 
 function parseHash(h: string): Route {
   const x = h.replace(/^#/, "");
-  if (x === "move" || x === "reset" || x === "saved" || x === "sounds" || x === "challenge") return { v: x };
+  if (x === "move" || x === "reset" || x === "saved" || x === "sounds" || x === "challenge" || x === "money" || x === "together") return { v: x };
+  if (x === "mind") return { v: "reset" };
   if (x === "breathe") return { v: "breathe" };
   let m = /^breathe-(box|slow|relax|even|before)(?:-(\d))?$/.exec(x);
   if (m) return { v: "breathe", pattern: m[1] as BreathId, min: m[2] ? Number(m[2]) : undefined };
@@ -123,11 +128,11 @@ export function ThriveView({ token }: { token: string }) {
     setRecent(store.get(k("recent"), [] as string[]));
     const today = localToday();
     if (demo) {
-      setData({ company: { name: DEMO_COMPANY, accent: DEMO_ACCENT, logo: null }, list: libraryFor(EMPTY_SETTINGS, null, today), today, theme: themeFor(EMPTY_SETTINGS, Number(today.slice(5, 7))), featured: [] });
+      setData({ company: { name: DEMO_COMPANY, accent: DEMO_ACCENT, logo: null }, list: libraryFor(EMPTY_SETTINGS, null, today), today, theme: themeFor(EMPTY_SETTINGS, Number(today.slice(5, 7))), featured: [], extras: demoExtras() });
     } else {
       fetch(`/api/thrive/${encodeURIComponent(token)}`)
         .then((r) => r.json())
-        .then((j) => (j.ok ? setData({ company: j.company, list: j.list, today: j.today, theme: j.theme, featured: j.featured ?? [] }) : setMissing(j.reason === "off" ? "off" : "bad")))
+        .then((j) => (j.ok ? setData({ company: j.company, list: j.list, today: j.today, theme: j.theme, featured: j.featured ?? [], extras: j.extras ?? { co: {} } }) : setMissing(j.reason === "off" ? "off" : "bad")))
         .catch(() => setMissing("bad"));
       ping("visit");
     }
@@ -165,8 +170,10 @@ export function ThriveView({ token }: { token: string }) {
   return (
     <Shell company={data.company} route={r} go={go}>
       {r.v === "home" && <Home c={ctx} />}
-      {r.v === "reset" && <SideHome c={ctx} side="reset" />}
-      {r.v === "move" && <SideHome c={ctx} side="move" />}
+      {r.v === "reset" && <Mind c={ctx} side="reset" />}
+      {r.v === "move" && <Mind c={ctx} side="move" />}
+      {r.v === "money" && <Money c={ctx} />}
+      {r.v === "together" && <Together c={ctx} />}
       {r.v === "need" && <NeedPage c={ctx} need={r.need} />}
       {r.v === "x" && (byId(r.id) ? <Detail c={ctx} e={byId(r.id)!} /> : <div className="tv-empty">That one isn&apos;t available anymore. <button className="tv-link" onClick={() => go({ v: "home" })}>Back to Thrive</button></div>)}
       {r.v === "saved" && <Saved c={ctx} />}
@@ -190,8 +197,13 @@ type Ctx = {
 };
 
 function Shell({ company, route, go, children }: { company?: Company; route?: Route; go?: (r: Route) => void; children: React.ReactNode }) {
-  const tabs: { r: Route; label: string }[] = [{ r: { v: "home" }, label: "Home" }, { r: { v: "reset" }, label: "Reset" }, { r: { v: "move" }, label: "Move" }, { r: { v: "saved" }, label: "Saved" }];
-  const on = (t: Route) => route?.v === t.v || (t.v === "reset" && route?.v === "breathe") || (t.v === "home" && (route?.v === "need" || route?.v === "challenge"));
+  const tabs: { r: Route; label: string; full: string }[] = [
+    { r: { v: "home" }, label: "Home", full: "Home" },
+    { r: { v: "reset" }, label: PILLAR.mind.short, full: PILLAR.mind.name },
+    { r: { v: "money" }, label: PILLAR.money.short, full: PILLAR.money.name },
+    { r: { v: "together" }, label: PILLAR.together.short, full: PILLAR.together.name },
+  ];
+  const on = (t: Route) => route?.v === t.v || (t.v === "reset" && (route?.v === "move" || route?.v === "breathe" || route?.v === "sounds")) || (t.v === "home" && (route?.v === "need" || route?.v === "challenge" || route?.v === "saved"));
   return (
     <div className="tv" style={company ? { ["--th-co" as string]: company.accent } : undefined}>
       <header className="tv-top">
@@ -199,9 +211,10 @@ function Shell({ company, route, go, children }: { company?: Company; route?: Ro
           <span className="tv-mark">ALZA THRIVE</span>
           {company && <span className="tv-co">{company.logo ? <img src={company.logo} alt={company.name} /> : company.name}</span>}
         </button>
+        {go && <button className={`tv-saved-btn ${route?.v === "saved" ? "on" : ""}`} onClick={() => go({ v: "saved" })} aria-label="Saved">{I.heart(route?.v === "saved")}</button>}
         {go && (
           <nav className="tv-tabs" aria-label="Thrive">
-            {tabs.map((t) => <button key={t.label} className={on(t.r) ? "on" : ""} aria-current={on(t.r) ? "page" : undefined} onClick={() => go(t.r)}>{t.label}</button>)}
+            {tabs.map((t) => <button key={t.label} className={on(t.r) ? "on" : ""} aria-current={on(t.r) ? "page" : undefined} aria-label={t.full} title={t.full} onClick={() => go(t.r)}>{t.label}</button>)}
           </nav>
         )}
       </header>
@@ -254,10 +267,21 @@ function Home({ c }: { c: Ctx }) {
   const favs = c.favs.map(c.byId).filter(Boolean) as Experience[];
   const recent = c.recent.map(c.byId).filter(Boolean) as Experience[];
   const resetN = data.list.filter((e) => e.side === "reset").length;
+  const [tip, setTip] = useState(false);
+  useEffect(() => {
+    const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone;
+    if (!standalone && !store.get(c.k("tip"), false)) setTip(true);
+  }, [c]);
   const moveN = data.list.filter((e) => e.side === "move").length;
   const t = data.theme;
   return (
     <>
+      {tip && (
+        <div className="tv-tip" role="note">
+          <span><b>Keep Thrive one tap away.</b> {/iPhone|iPad/.test(typeof navigator !== "undefined" ? navigator.userAgent : "") ? "Tap Share, then Add to Home Screen." : "Open your browser menu, then Add to Home screen."}</span>
+          <button className="tv-link" onClick={() => { setTip(false); store.set(c.k("tip"), true); }}>Got it</button>
+        </div>
+      )}
       <section className="tv-hello">
         <h1>Small things that make life better.</h1>
         <p>Your space to move, recharge and take care of yourself. Find a few minutes for you, whenever you need them.</p>
@@ -298,23 +322,25 @@ function Home({ c }: { c: Ctx }) {
         </div>
       </section>
 
-      <section className="tv-two">
-        <button className="tv-side reset" onClick={() => c.go({ v: "reset" })}>
-          <Scene look="night" className="tv-side-art">
-            <span className="tv-side-in"><span className="tv-eyebrow">Alza Reset</span><b>Pause. Recharge. Refocus.</b><span>Guided meditation, breathing, stress relief and calm sounds. {resetN} sessions.</span><span className="tv-side-go">Explore Reset →</span></span>
-          </Scene>
-        </button>
-        <button className="tv-side move" onClick={() => c.go({ v: "move" })}>
-          <Scene look="forest" className="tv-side-art">
-            <span className="tv-side-in"><span className="tv-eyebrow">Alza Move</span><b>Move your body. Feel better.</b><span>Desk stretches, walks, gentle strength and healthy habits. {moveN} activities.</span><span className="tv-side-go">Explore Move →</span></span>
-          </Scene>
-        </button>
+      <section className="tv-pillars" aria-labelledby="tv-pil-h">
+        <h2 id="tv-pil-h">Three ways to thrive</h2>
+        <div className="tv-pil-grid">
+          <button className="tv-pil" style={{ ["--pc" as string]: PILLAR.mind.color }} onClick={() => c.go({ v: "reset" })}>
+            <Scene look="sea" className="tv-pil-art" />
+            <span className="tv-pil-in"><b>{PILLAR.mind.name}</b><span>Guided resets, breathing, stretches and walks. {resetN + moveN} to choose from{c.data.extras.co.wellhub ? ", plus Wellhub" : ""}.</span></span>
+          </button>
+          <button className="tv-pil" style={{ ["--pc" as string]: PILLAR.money.color }} onClick={() => c.go({ v: "money" })}>
+            <Scene look="sand" className="tv-pil-art" />
+            <span className="tv-pil-in"><b>{PILLAR.money.name}</b><span>{c.data.extras.coach ? "Free, private 1:1 coaching and workshops." : "Money basics and your benefits."}</span></span>
+          </button>
+          <button className="tv-pil" style={{ ["--pc" as string]: PILLAR.together.color }} onClick={() => c.go({ v: "together" })}>
+            <Scene look="dusk" className="tv-pil-art" />
+            <span className="tv-pil-in"><b>{PILLAR.together.name}</b><span>{c.data.extras.together ? "Shoutouts, birthdays and work anniversaries." : "The Pause and team moments."}</span></span>
+          </button>
+        </div>
       </section>
 
-      <section className="tv-tools">
-        <button onClick={() => c.go({ v: "breathe" })}><span className="tv-orb-mini" aria-hidden="true" /><b>Breathing</b><span>A guided breath you can follow</span></button>
-        <button onClick={() => c.go({ v: "sounds" })}><span className="tv-tool-i" aria-hidden="true">{I.wave}</span><b>Calm sounds</b><span>Rain, ocean, forest and more</span></button>
-      </section>
+      {c.data.extras.co.helpPhone && <HelpCard co={c.data.extras.co} ping={c.ping} />}
 
       {favs.length > 0 && <Row title="My favorites" list={favs.slice(0, 10)} c={c} more={<button className="tv-link" onClick={() => c.go({ v: "saved" })}>See all</button>} />}
       {recent.length > 0 && <Row title="Recently played" list={recent.slice(0, 10)} c={c} />}
@@ -341,6 +367,53 @@ function Home({ c }: { c: Ctx }) {
 
 // ---------------- Reset / Move homes ----------------
 
+function Mind({ c, side }: { c: Ctx; side: "reset" | "move" }) {
+  const co = c.data.extras.co;
+  return (
+    <>
+      <Scene look="sea" className="tv-hero pillar">
+        <div className="tv-hero-in">
+          <span className="tv-eyebrow">Pillar one</span>
+          <h1>{PILLAR.mind.name}</h1>
+          <p>{side === "reset" ? "Pause, recharge, refocus. Guided sessions, breathing and calm sounds." : "Move your body and feel better. No gym, and every activity has an easier or seated option."}</p>
+        </div>
+      </Scene>
+      <div className="tv-switch2" role="tablist" aria-label="Reset or Move">
+        <button role="tab" aria-selected={side === "reset"} className={side === "reset" ? "on" : ""} onClick={() => c.go({ v: "reset" })}><b>Reset</b><span>Mind</span></button>
+        <button role="tab" aria-selected={side === "move"} className={side === "move" ? "on" : ""} onClick={() => c.go({ v: "move" })}><b>Move</b><span>Body</span></button>
+      </div>
+      {side === "reset" ? (
+        <section className="tv-tools">
+          <button onClick={() => c.go({ v: "breathe" })}><span className="tv-orb-mini" aria-hidden="true" /><b>Breathing</b><span>A guided breath you can follow</span></button>
+          <button onClick={() => c.go({ v: "sounds" })}><span className="tv-tool-i" aria-hidden="true">{I.wave}</span><b>Calm sounds</b><span>Rain, ocean, forest and more</span></button>
+        </section>
+      ) : co.wellhub ? <WellhubCard co={co} ping={c.ping} /> : null}
+      <SideHome c={c} side={side} />
+      {side === "reset" && co.wellhub && <WellhubCard co={co} ping={c.ping} />}
+      {co.helpPhone && <HelpCard co={co} ping={c.ping} />}
+    </>
+  );
+}
+
+function WellhubCard({ co, ping }: { co: ThriveCompanySettings; ping: Ctx["ping"] }) {
+  return (
+    <div className="tv-co-card">
+      <div><b>Wellhub</b><span>{co.wellhubLine || "Gyms, studios and wellbeing apps, with plans from $0."}</span></div>
+      {co.wellhubUrl ? <a className="tv-btn" href={co.wellhubUrl} target="_blank" rel="noreferrer" onClick={() => ping("start", "wellhub")}>Get started</a> : <span className="tv-small">Ask HR for your sign-up link.</span>}
+    </div>
+  );
+}
+
+function HelpCard({ co, ping }: { co: ThriveCompanySettings; ping: Ctx["ping"] }) {
+  const tel = (co.helpPhone ?? "").replace(/[^\d+]/g, "");
+  return (
+    <div className="tv-help">
+      <div><b>Need to talk to someone?</b><span>{co.helpLine || "Free, confidential counseling, any time, for you and your family. Your employer never knows who calls."}</span></div>
+      <a href={`tel:${tel}`} onClick={() => ping("start", "help")}>{co.helpPhone}</a>
+    </div>
+  );
+}
+
 function SideHome({ c, side }: { c: Ctx; side: "reset" | "move" }) {
   const [time, setTime] = useState<0 | 2 | 5 | 10>(0);
   const all = c.data.list.filter((e) => e.side === side);
@@ -349,18 +422,6 @@ function SideHome({ c, side }: { c: Ctx; side: "reset" | "move" }) {
   const quick = all.filter((e) => isQuick(e) && fit(e));
   return (
     <>
-      <Scene look={side === "reset" ? "night" : "forest"} className="tv-hero">
-        <div className="tv-hero-in">
-          <span className="tv-eyebrow">{side === "reset" ? "Alza Reset" : "Alza Move"}</span>
-          <h1>{side === "reset" ? "Pause. Recharge. Refocus." : "Move your body. Build healthy habits. Feel better."}</h1>
-          {side === "reset" ? (
-            <div className="tv-hero-act">
-              <button className="tv-btn light" onClick={() => c.go({ v: "breathe" })}>Breathing exercises</button>
-              <button className="tv-btn ghost" onClick={() => c.go({ v: "sounds" })}>Calm sounds</button>
-            </div>
-          ) : <p>No gym, no equipment. Every activity has an easier or seated option.</p>}
-        </div>
-      </Scene>
       <div className="tv-time" role="group" aria-label="How much time do you have?">
         <span>I have</span>
         {([0, 2, 5, 10] as const).map((t) => <button key={t} className={time === t ? "on" : ""} aria-pressed={time === t} onClick={() => setTime(t)}>{t ? `${t} min` : "Any time"}</button>)}
@@ -419,6 +480,130 @@ function recommend(c: Ctx): Experience[] {
   const pool = c.data.list.filter((e) => !seen.has(e.id));
   const hits = pool.filter((e) => cats.has(e.cat));
   return (hits.length ? hits : pool).slice(0, 8);
+}
+
+// ---------------- Thrive Financially ----------------
+
+function Money({ c }: { c: Ctx }) {
+  const { co, coach } = c.data.extras;
+  const company = c.data.company.name;
+  const work = co.workshops ?? [];
+  return (
+    <>
+      <Scene look="sand" className="tv-hero pillar">
+        <div className="tv-hero-in"><span className="tv-eyebrow">Pillar two</span><h1>{PILLAR.money.name}</h1><p>Plan, save and ask anything, privately.</p></div>
+      </Scene>
+      {coach && (
+        <div className="tv-money-coach">
+          <div>
+            <span className="tv-eyebrow dark">Free and private</span>
+            <h2>A 1:1 with a financial coach</h2>
+            <p>Debt, saving, a first home, retirement, anything. {coach.name ? `You book directly with ${coach.name}${coach.firm ? ` at ${coach.firm}` : ""}` : "You book directly"}, so {company} never sees who books.</p>
+          </div>
+          {coach.url ? <a className="tv-btn big" href={coach.url} target="_blank" rel="noreferrer" onClick={() => c.ping("start", "coach")}>Book a call</a> : <span className="tv-small">Booking opens soon.</span>}
+        </div>
+      )}
+      {work.length > 0 && (
+        <section className="tv-row">
+          <div className="tv-row-h"><div><h2>Workshops</h2><p>Short, practical, and open to everyone.</p></div></div>
+          <div className="tv-list">
+            {work.map((w, i) => (
+              <div key={i} className="tv-co-card">
+                <div><b>{w.title}</b>{w.when && <span>{w.when}</span>}</div>
+                {w.url && <a className="tv-btn" href={w.url} target="_blank" rel="noreferrer">Save my seat</a>}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {(co.retirement || co.benefitsUrl) && (
+        <div className="tv-co-card">
+          <div><b>Your 401(k) and benefits</b><span>{co.retirement || `Everything ${company} offers, in one place.`}</span></div>
+          {co.benefitsUrl && <a className="tv-btn" href={co.benefitsUrl} target="_blank" rel="noreferrer" onClick={() => c.ping("start", "benefits")}>See your benefits</a>}
+        </div>
+      )}
+      <section className="tv-row">
+        <div className="tv-row-h"><div><h2>Money basics</h2><p>Five-minute reads on habits that add up.</p></div></div>
+        <div className="tv-list">
+          {MONEY_TIPS.map((t) => <details key={t.t} className="tv-tipcard"><summary><b>{t.t}</b><span>{t.s}</span></summary>{t.p.map((x, i) => <p key={i}>{x}</p>)}</details>)}
+        </div>
+      </section>
+      {coach && <p className="tv-note">{COACH_NOTE}</p>}
+    </>
+  );
+}
+
+const MONEY_TIPS = [
+  { t: "Start an emergency fund", s: "The single best money habit.", p: ["Aim for one month of essentials first, then build toward three.", "Set up an automatic transfer on payday, even a small one. You won't miss what you never see.", "Keep it somewhere separate from everyday spending, so it's there when you need it."] },
+  { t: "Get the full 401(k) match", s: "It's part of your pay.", p: ["If your employer matches what you put in, contributing up to the match is the easiest return you'll get.", "Not sure what yours is? Check your benefits site or ask HR.", "Raising your contribution by 1% a year is a painless way to grow it."] },
+  { t: "Make a simple spending plan", s: "Not a strict budget.", p: ["List what has to be paid each month. Then decide on a number for everything else.", "Check in once a week for five minutes. That's usually enough.", "If something feels off, the coach is a free, private call away."] },
+  { t: "Tackle debt one step at a time", s: "Pick a method and stick with it.", p: ["Pay the minimum on everything, then put extra on one debt at a time.", "Smallest balance first builds momentum. Highest interest first saves the most. Both work.", "A coach can help you pick, and it's free."] },
+];
+
+// ---------------- Thrive Together ----------------
+
+function Together({ c }: { c: Ctx }) {
+  const { together, pause } = c.data.extras;
+  const kindLabel = (k: string, y?: number) => (k === "birthday" ? "Birthday" : k === "anniversary" ? `${y ?? ""} ${y === 1 ? "year" : "years"}`.trim() : "Welcome to the team");
+  const dayLabel = (n: number, when: string) => (n === 0 ? "today" : n === 1 ? "tomorrow" : n === -1 ? "yesterday" : n < 0 ? when : n < 7 ? new Date(Date.now() + n * 864e5).toLocaleDateString("en-US", { weekday: "long" }) : when);
+  const ago = (at: string) => { const d = Math.floor((Date.now() - new Date(at).getTime()) / 864e5); return d <= 0 ? "today" : d === 1 ? "yesterday" : d < 7 ? `${d} days ago` : new Date(at).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
+  return (
+    <>
+      <Scene look="dusk" className="tv-hero pillar">
+        <div className="tv-hero-in">
+          <span className="tv-eyebrow">Pillar three</span>
+          <h1>{PILLAR.together.name}</h1>
+          <p>{together ? "Notice someone. Thank a coworker in 20 seconds." : PILLAR.together.line}</p>
+          {together?.shoutUrl && <div className="tv-hero-act"><a className="tv-btn big light" href={together.shoutUrl} onClick={() => c.ping("start", "shout")}>Give a shoutout</a></div>}
+        </div>
+      </Scene>
+      {together && together.celebrate.length > 0 && (
+        <section className="tv-row">
+          <div className="tv-row-h"><div><h2>This week</h2></div></div>
+          <div className="tv-cele">
+            {together.celebrate.map((x, i) => (
+              <div key={i} className={`tv-cel ${x.kind}`}><i aria-hidden="true">{x.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2)}</i><div><b>{x.name}</b><span>{kindLabel(x.kind, x.years)} · {dayLabel(x.days, x.when)}</span></div></div>
+            ))}
+          </div>
+        </section>
+      )}
+      {together && together.wall.length > 0 && (
+        <section className="tv-row">
+          <div className="tv-row-h"><div><h2>The wall</h2><p>Recent shoutouts from your team.</p></div>{together.shoutUrl && <a className="tv-link" href={together.shoutUrl}>See all</a>}</div>
+          <div className="tv-wall">
+            {together.wall.map((w, i) => (
+              <figure key={i} className="tv-post">
+                <blockquote>{w.message}</blockquote>
+                <figcaption><b>{w.from}</b> to <b>{w.to}</b>{w.value ? ` · ${w.value}` : ""} · {ago(w.at)}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
+      {pause && (
+        <a className="tv-pause" href={pause.url}>
+          <Scene look="dawn" className="tv-pause-art" />
+          <span className="tv-pause-in"><span className="tv-eyebrow dark">The Pause{pause.theme ? ` · ${pause.theme}` : ""}</span><b>{pause.title}</b><span>Five minutes, once a month, just for you.</span><span className="tv-link">Take five →</span></span>
+        </a>
+      )}
+      {!together && !pause && <div className="tv-empty soft">Team shoutouts and celebrations will show here once your company turns them on.</div>}
+    </>
+  );
+}
+
+function demoExtras(): ThriveExtras {
+  const today = localToday();
+  const r = published(PAUSE_SEED, today)[0] ?? PAUSE_SEED[0];
+  return {
+    co: { wellhub: true, wellhubUrl: "https://wellhub.com", helpPhone: "1-800-555-0142", benefitsUrl: "https://example.com/benefits", retirement: "4% match from day one.", workshops: [{ title: "Money basics: a budget that works", when: "Thursday at noon · 30 minutes", url: "https://example.com" }] },
+    pause: r ? { title: r.title, theme: r.theme, url: "/pause/demo" } : undefined,
+    coach: { ...DEFAULT_PARTNER, url: DEFAULT_PARTNER.url || "https://example.com" },
+    together: {
+      shoutUrl: "/shout/demo",
+      celebrate: DEMO_CELEBRATE.filter((x) => x.days >= -2 && x.days <= 7).map((x) => ({ name: x.name, kind: x.kind, when: x.when, days: x.days, years: x.years })),
+      wall: DEMO_SHOUTS.filter((x) => x.status === "live" && !x.challengeId).slice(0, 4).map((x) => ({ to: shortName(x.to.name), from: shortName(x.from.name), message: x.message, value: x.value, at: x.at })),
+    },
+  };
 }
 
 // ---------------- detail ----------------

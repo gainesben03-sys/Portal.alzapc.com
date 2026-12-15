@@ -2,14 +2,14 @@
 // GET: company, today's library, this month's theme.   POST { event: "visit" | "start" | "complete", item }: counts only.
 import { NextResponse } from "next/server";
 import { libraryFor, themeFor } from "@/lib/thrive";
-import { clientByThriveToken, logThrive, readThrive, ThriveEvent, withAudio } from "@/lib/thriveserver";
-import { admin, SERVER_LIVE } from "@/lib/server";
+import { clientByThriveToken, extrasFor, logThrive, readThrive, ThriveEvent, withAudio } from "@/lib/thriveserver";
+import { admin, SERVER_LIVE, siteUrl } from "@/lib/server";
 
 const H = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" };
 const json = (b: object, status = 200) => NextResponse.json(b, { status, headers: H });
 const todayLA = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
 
-export async function GET(_req: Request, { params }: { params: Promise<{ token: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ token: string }> }) {
   if (!SERVER_LIVE) return json({ ok: false, reason: "demo" }, 404);
   const { token } = await params;
   const db = admin();
@@ -18,8 +18,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   if (!c.on) return json({ ok: false, reason: "off" }, 404);
   const set = await readThrive(db);
   const today = todayLA();
-  const list = await withAudio(db, libraryFor(set, c.id, today));
-  return json({ ok: true, company: { name: c.name, accent: c.accent, logo: c.logo }, today, list, featured: set.featured, theme: themeFor(set, Number(today.slice(5, 7))) });
+  const [list, extras] = await Promise.all([withAudio(db, libraryFor(set, c.id, today)), extrasFor(db, c, siteUrl(req))]);
+  return json({ ok: true, company: { name: c.name, accent: c.accent, logo: c.logo }, today, list, featured: set.featured, theme: themeFor(set, Number(today.slice(5, 7))), extras });
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {

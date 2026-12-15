@@ -1,5 +1,6 @@
 // Server side of shoutouts: find the company, screen every message, save it, and let people know.
 import { createHmac } from "crypto";
+import { thriveUrl } from "./thrivetoken";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { claude, parseJson } from "./ai";
 import type { ClientConfig } from "./modules";
@@ -131,6 +132,8 @@ export async function tellThem(db: SupabaseClient, site: string, c: ShoutClient,
   const person = to ?? (await rosterFor(db, c.id)).find((p) => p.id === s.to.personId);
   if (!person) return;
   const link = `${site}/shout/${c.rec.token}?s=${s.id}`;
+  // with Alza Thrive on, the person opens Thrive Together (their wall, celebrations and the rest of Thrive)
+  const theirLink = (c.config.modules as Record<string, boolean> | undefined)?.thrive ? `${thriveUrl(c.id, site)}#together` : link;
   const from = shortName(s.from.name);
   const first = person.name.split(" ")[0];
   const line = `${from} gave you a shoutout${s.value ? ` for ${s.value}` : ""}: "${s.message}"`;
@@ -148,7 +151,7 @@ export async function tellThem(db: SupabaseClient, site: string, c: ShoutClient,
   if (person.email) {
     const m = chain
       ? festiveEmail(brandFor(c, site), { emoji: "&#128279;&#127881;&#128079;", kicker: `${chain.title} · link #${chain.link}`, headline: `${from} passed you the chain!`, quote: s.message, paragraphs: [`Hi ${first}, you're link #${chain.link} in the ${chain.title}. 🔗`, `Don't let the chain of recognition end with you. Recognize someone by ${chain.due} and keep it growing.`], cta: { label: "🔗 Pass it on", url: chain.url }, optOut: { url: optOutUrl(site, c.id, person.id), label: OPT_LABEL } })
-      : festiveEmail(brandFor(c, site), { emoji: "&#127881;&#128079;&#127775;", kicker: s.value ? `Shoutout · ${s.value}` : "You got a shoutout", headline: `${from} gave you a shoutout!`, quote: s.message, paragraphs: [`Hi ${first}, someone noticed. 🙌`, "Pass it on: recognize someone who made your day better."], cta: { label: "🎉 See it on the wall", url: link }, optOut: { url: optOutUrl(site, c.id, person.id), label: OPT_LABEL } });
+      : festiveEmail(brandFor(c, site), { emoji: "&#127881;&#128079;&#127775;", kicker: s.value ? `Shoutout · ${s.value}` : "You got a shoutout", headline: `${from} gave you a shoutout!`, quote: s.message, paragraphs: [`Hi ${first}, someone noticed. 🙌`, "Pass it on: recognize someone who made your day better."], cta: { label: "🎉 See it on the wall", url: theirLink }, optOut: { url: optOutUrl(site, c.id, person.id), label: OPT_LABEL } });
     await sendEmail({ to: [person.email], subject: `🎉 ${from} gave you a shoutout`, text: m.text, html: m.html, ...sender }).catch(() => undefined);
   }
   if (person.cell && smsReady()) await sendSms(db, person.cell, c.rec.smsNumber, chain ? `${c.name}: ${line} 🔗 You're link #${chain.link} in the ${chain.title}. Pass it on by ${chain.due}: ${chain.url}\nReply STOP to stop texts.` : `${c.name}: ${line} ${link}\nReply STOP to stop texts.`);

@@ -17,7 +17,7 @@ export const MODULES: { key: ModuleKey; label: string; blurb: string }[] = [
   { key: "recruiting", label: "Recruiting", blurb: "Open roles, candidates and hiring feedback" },
   { key: "resources", label: "Resources", blurb: "Templates, guides and deliverables shared by Alza" },
   { key: "wellness", label: "Wellness", blurb: "Benefits and wellbeing programs by pillar" },
-  { key: "thrive", label: "Alza Thrive", blurb: "Move + Reset: guided breathing, short meditations, stretches and walks for employees. No sign-in, nothing tracked about anyone." },
+  { key: "thrive", label: "Alza Thrive", blurb: "Thrive Mentally & Physically, Financially and Together: guided resets, movement, money help and team shoutouts in one employee link. No sign-in, nothing tracked about anyone." },
   { key: "board", label: "Messages", blurb: "A message thread with HR, under Ask HR" },
   { key: "recognition", label: "Team Wall", blurb: "Shoutouts by QR code, text or the People Hub, plus birthdays, work anniversaries and new starters, on one wall everyone can react to. Every shoutout is screened first" },
   { key: "leave", label: "Leave center", blurb: "Leave of absence tracking for HR admins only: cases, deadlines, documents, reminders and return to work. HR picks who the HR admins are" },

@@ -14,8 +14,8 @@ import { usePathname } from "next/navigation";
 import { canSee, ModuleKey } from "@/lib/modules";
 import { DEMO_SITE } from "@/lib/state";
 
-const DEMO_TABS = ["home", "hub", "people", "pulse", "library"];
-const DEMO_KEEP = ["", "/hub", "/hub/team", "/recognition", "/hires", "/reviews", "/roster", "/pulse", "/pulse/insights", "/thrive"];
+const DEMO_TABS = ["home", "hub", "people", "pulse", "thrive"];
+const DEMO_KEEP = ["", "/hub", "/hub/team", "/recognition", "/hires", "/reviews", "/roster", "/pulse", "/pulse/insights", "/thrive", "/pause"];
 import { PushButton, PushPrompt } from "./push";
 import { AskBenSheet } from "./askben";
 
@@ -382,7 +382,7 @@ export function ClientNav({ clientId }: { clientId: string }) {
               { href: `${base}/hub/team`, label: "Team", match: [`${base}/hub/team`, `${base}/hub/p/`] },
             ]
           : []),
-        ...(cfg?.modules.recognition && access !== "hiring" ? [{ href: `${base}/recognition`, label: "Recognition", match: [`${base}/recognition`] }] : []),
+        ...(cfg?.modules.recognition && !cfg?.modules.thrive && access !== "hiring" ? [{ href: `${base}/recognition`, label: "Recognition", match: [`${base}/recognition`] }] : []),
         ...(tools ? [{ href: `${base}/hub/library`, label: training ? "Toolkit" : "Learn", match: [`${base}/hub/library`, ...(training ? [] : [`${base}/hub/learn`, `${base}/hub/view`])] }] : []),
       ],
     },
@@ -421,6 +421,16 @@ export function ClientNav({ clientId }: { clientId: string }) {
         { href: `${base}/pulse/actions`, label: "Action plan", match: [`${base}/pulse/actions`] },
       ] : [],
     },
+    // Alza Thrive: everything employees use for wellbeing and recognition, in one place (only when turned on)
+    ...(cfg?.modules.thrive && access !== "hiring" ? [{
+      key: "thrive",
+      label: "Thrive",
+      subs: [
+        { href: `${base}/thrive`, label: "Overview", match: [] },
+        ...(cfg?.modules.recognition ? [{ href: `${base}/recognition`, label: "Thrive Together", match: [`${base}/recognition`] }] : []),
+        { href: `${base}/pause`, label: "The Pause", match: [`${base}/pause`] },
+      ],
+    }] : []),
     {
       key: "library",
       label: "Resource Center",
@@ -436,9 +446,7 @@ export function ClientNav({ clientId }: { clientId: string }) {
             ]
           : []),
         ...(cfg?.modules.compliance && access !== "hiring" && (isAdvisor || access === "exec" || access === "manager") ? [{ href: `${base}/training/required`, label: "Required training", match: [`${base}/training/required`] }] : []),
-        ...(access !== "hiring" ? [{ href: `${base}/pause`, label: "The Pause", match: [`${base}/pause`] }] : []),
-        ...(cfg?.modules.thrive && access !== "hiring" ? [{ href: `${base}/thrive`, label: "Thrive", match: [`${base}/thrive`] }] : []),
-        ...(mod("wellness") ? [{ href: `${base}/wellness`, label: "Wellness", match: [`${base}/wellness`] }] : []),
+        ...(access !== "hiring" && !cfg?.modules.thrive ? [{ href: `${base}/pause`, label: "The Pause", match: [`${base}/pause`] }] : []),
         ...(access !== "hiring" ? [{ href: `${base}/share`, label: "Send files", match: [`${base}/share`] }] : []),
       ],
     },

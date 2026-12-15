@@ -809,5 +809,59 @@ export function dailyPick(list: Experience[], set: ThriveSettings, today: string
 
 export const isQuick = (e: Experience) => e.minutes <= (e.side === "reset" ? 3 : 5) && e.cat !== "habits";
 
-/** "Monthly Thrive note" email (only when HR turns it on for a company). */
-export interface ThriveCompanySettings { email?: boolean; emailDay?: number }
+// ---------------- per company (Hub > Thrive > Overview) ----------------
+
+export interface Workshop { title: string; when?: string; url?: string }
+/** What each company adds to Thrive. Everything is optional; empty parts don't show. */
+export interface ThriveCompanySettings {
+  email?: boolean; // the monthly Thrive email (off unless HR turns it on)
+  emailDay?: number;
+  wellhub?: boolean; // show the Wellhub card
+  wellhubUrl?: string;
+  wellhubLine?: string;
+  helpPhone?: string; // counseling / EAP
+  helpLine?: string;
+  benefitsUrl?: string; // the company's benefits site
+  retirement?: string; // one line about their 401(k)
+  coach?: boolean; // Alza's financial coach (on unless turned off)
+  workshops?: Workshop[];
+}
+
+export const PILLAR = {
+  mind: { name: "Thrive Mentally & Physically", short: "Mind & Body", line: "Pause, recharge, move.", look: "sea" as Look, color: "#17505d" },
+  money: { name: "Thrive Financially", short: "Money", line: "Plan, save, ask anything.", look: "sand" as Look, color: "#b07a35" },
+  together: { name: "Thrive Together", short: "Together", line: "Notice each other. Celebrate the wins.", look: "dusk" as Look, color: "#c4583a" },
+};
+
+export const COACH_NOTE = "No fees for coaching or planning; standard commissions apply only if an employee chooses to invest through the advisor.";
+
+const url = (v: unknown) => { const x = String(v ?? "").trim().slice(0, 400); return /^https:\/\/[^\s<>"]+$/i.test(x) ? x : undefined; };
+export function cleanCompany(x: unknown): ThriveCompanySettings {
+  const o = (x ?? {}) as Record<string, unknown>;
+  const t = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n) || undefined;
+  return {
+    email: o.email === true || undefined,
+    emailDay: Number(o.emailDay) >= 1 && Number(o.emailDay) <= 28 ? Number(o.emailDay) : undefined,
+    wellhub: o.wellhub === true || undefined,
+    wellhubUrl: url(o.wellhubUrl),
+    wellhubLine: t(o.wellhubLine, 140),
+    helpPhone: t(String(o.helpPhone ?? "").replace(/[^\d+()\-. ext]/gi, ""), 40),
+    helpLine: t(o.helpLine, 160),
+    benefitsUrl: url(o.benefitsUrl),
+    retirement: t(o.retirement, 140),
+    coach: o.coach === false ? false : undefined,
+    workshops: Array.isArray(o.workshops) ? (o.workshops as Record<string, unknown>[]).map((w) => ({ title: t(w.title, 90) ?? "", when: t(w.when, 80), url: url(w.url) })).filter((w) => w.title).slice(0, 8) : undefined,
+  };
+}
+
+export interface TogetherData {
+  shoutUrl?: string; // where "Give a shoutout" goes (the company's Team Wall)
+  celebrate: { name: string; kind: "birthday" | "anniversary" | "new"; when: string; days: number; years?: number }[];
+  wall: { to: string; from: string; message: string; value?: string; at: string }[];
+}
+export interface ThriveExtras {
+  co: ThriveCompanySettings;
+  pause?: { title: string; theme: string; url: string };
+  coach?: { name: string; firm: string; url: string };
+  together?: TogetherData;
+}

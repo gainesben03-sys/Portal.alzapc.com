@@ -19,6 +19,17 @@ export async function POST(req: Request) {
     if (!me.advisor && !me.memberOf.includes(id)) return NextResponse.json({ ok: false, reason: "forbidden" }, { status: 403 });
     return NextResponse.json({ ok: true, url: thriveUrl(id, base) });
   }
+  if (b.action === "stats") {
+    // one company's totals for the Hub (execs and HR). Counts only; anything under 5 is masked.
+    const id = String(b.clientId ?? "");
+    if (!me.advisor && !me.execOf.includes(id)) return NextResponse.json({ ok: false, reason: "forbidden" }, { status: 403 });
+    const st = await thriveStats(db);
+    const since = new Date(); since.setMonth(since.getMonth() - 1, 1); since.setHours(0, 0, 0, 0);
+    const { count } = await db.from("shoutouts").select("id", { count: "exact", head: true }).eq("client_id", id).eq("data->>status", "live").gte("created_at", new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString());
+    const mask = (n: number) => (n < 5 ? -1 : n);
+    const rows = st.rows.filter((r) => r.clientId === id).slice(0, 3).map((r) => ({ month: r.month, visit: mask(r.visit), start: mask(r.start), complete: mask(r.complete), wellhub: mask(r.wellhub), coach: mask(r.coach) }));
+    return NextResponse.json({ ok: true, ready: st.ready, rows, shouts: count ?? 0, url: thriveUrl(id, base) });
+  }
   if (!me.advisor) return NextResponse.json({ ok: false, reason: "forbidden" }, { status: 403 });
 
   if (b.action === "list") {

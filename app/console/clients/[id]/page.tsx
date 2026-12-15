@@ -246,12 +246,11 @@ export default function ClientSetup() {
             <h2 className="set-h">Content and extras</h2>
             <div className="set-grid">
               <FeatureCard k="resources" title="Resources" blurb={blurb("resources")} on={mod("resources")} onToggle={toggle("resources")} actions={[{ label: "Open resources", href: `/c/${id}/resources` }]} />
-              <FeatureCard k="wellness" title="Wellness" blurb={blurb("wellness")} on={mod("wellness")} onToggle={toggle("wellness")} />
               <FeatureCard k="thrive" title="Alza Thrive" blurb={blurb("thrive")} on={mod("thrive")} onToggle={toggle("thrive")}
-                actions={[{ label: "Open Thrive", href: `/c/${id}/thrive` }, { label: "Manage content", href: "/console/thrive" }]}>
+                actions={[{ label: "Thrive overview", href: `/c/${id}/thrive` }, { label: "Manage content", href: "/console/thrive" }]}>
                 <label className="fc-sub">
-                  <input type="checkbox" checked={!!cfg.thrive?.email} onChange={(e) => { set({ thrive: { ...cfg.thrive, email: e.target.checked } }); toast.show(e.target.checked ? "Monthly Thrive note on. It waits in the Outbox each month." : "Monthly Thrive note off"); }} />
-                  <span><b>Monthly Thrive note</b><br /><span className="tiny muted">One short email to employees on the 1st with the month&apos;s theme and a link. Off unless you turn it on. Waits in the Outbox for your OK.</span></span>
+                  <input type="checkbox" checked={!!cfg.thrive?.email} onChange={(e) => { set({ thrive: { ...cfg.thrive, email: e.target.checked } }); toast.show(e.target.checked ? "Monthly Thrive email on. It waits in the Outbox each month." : "Monthly Thrive email off"); }} />
+                  <span><b>Monthly Thrive email</b><br /><span className="tiny muted">One email to employees on the 1st: the month&apos;s theme, The Pause, the challenge and a recent shoutout, with one link. Off unless you turn it on. Waits in the Outbox for your OK.</span></span>
                 </label>
               </FeatureCard>
               <FeatureCard k="board" title="Messages" blurb={blurb("board")} on={mod("board")} onToggle={toggle("board")} />

@@ -20,7 +20,9 @@ import { pitchDeleteOn } from "@/lib/pitch";
 import { addDaysISO, type Brand, type OnboardingSettings, firstDayEmail, forCompany, Hire, hireCompany, listEmail, onboardingFor, senderFor, stageIndex, welcomeEmail } from "@/lib/hires";
 import { anniversary, cleanCell, nextYearly, TeamLog, TeamMember, teamFor, weekItems } from "@/lib/team";
 import { emailLogoUrl, accountBrand } from "@/lib/brand";
-import { readThrive, thriveNoteEmail, thriveUrl } from "@/lib/thriveserver";
+import { readThrive, recentShouts, thriveNoteEmail, thriveUrl } from "@/lib/thriveserver";
+import { readPause } from "@/lib/pauseserver";
+import { published } from "@/lib/pause";
 import { themeFor } from "@/lib/thrive";
 import { dueReminders, stepsFor } from "@/lib/tracker";
 import { introReviewEmail, introStyleOf, reviewOn, execHeadsUpEmail, execOn, mgrOn, mgrSignedEmail, mgrStageEmail, mgrStageSendDay, stagesFor, withPage, buddyNudgeDone, buddyOn, HireXp, introDay, introEmail, introOn, linkEmail, newToken, nudgeDay, nudgeEmail, nudgesFor, xpOn } from "@/lib/experience";
@@ -654,7 +656,12 @@ async function daily(req: Request) {
       if (!cfg.modules?.thrive || !cfg.thrive?.email || dd !== (cfg.thrive.emailDay ?? 1)) continue;
       const to = [...new Set(people.filter((p) => p.clientId === c.id && p.active !== false && p.email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email.trim())).map((p) => p.email!.trim().toLowerCase()))];
       if (!to.length) continue;
-      const mail = thriveNoteEmail({ brand: accountBrand(c.id, c.name, cfg, PORTAL_URL), theme: themeFor(thrive!, Number(dISO.slice(5, 7))), url: thriveUrl(c.id) });
+      const pz = await readPause(db).catch(() => null);
+      const ritual = pz ? published(pz.rituals, dISO)[0] : undefined;
+      const rec = cfg.recognition;
+      const wall = cfg.modules?.recognition && rec?.token && rec.showWall !== false ? await recentShouts(db, c.id, 10) : [];
+      const fresh = wall.find((w) => Date.now() - new Date(w.at).getTime() < 31 * 864e5 && w.message.length >= 20);
+      const mail = thriveNoteEmail({ brand: accountBrand(c.id, c.name, cfg, PORTAL_URL), theme: themeFor(thrive!, Number(dISO.slice(5, 7))), url: thriveUrl(c.id), pause: ritual ? { title: ritual.title } : undefined, shout: fresh });
       const key = `thrive:${c.id}:${dISO.slice(0, 7)}`;
       for (let k = 0; k < to.length; k += 8)
         await Promise.all(to.slice(k, k + 8).map((e) => once(`${key}:${e}`, () => sendEmail({ to: [e], subject: mail.subject, html: mail.html, text: mail.text, clientId: c.id }))));
