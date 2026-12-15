@@ -195,6 +195,8 @@ export default function ConsolePause() {
             <label className="f">Firm<input className="f" value={partner.firm} onChange={(e) => { setPartner({ ...partner, firm: e.target.value }); setDirty(true); }} /></label>
           </div>
           <label className="f">Booking link (https://…)<input className="f" value={partner.url} placeholder="e.g. https://calendly.com/…" onChange={(e) => { setPartner({ ...partner, url: e.target.value }); setDirty(true); }} /></label>
+          <label className="f">YouTube channel or video (optional)<input className="f" value={partner.youtube ?? ""} placeholder="https://www.youtube.com/@…" onChange={(e) => { setPartner({ ...partner, youtube: e.target.value }); setDirty(true); }} /></label>
+          <p className="tiny muted" style={{ margin: "4px 0 0" }}>Shows as &quot;Watch {partner.name || "the coach"} on YouTube&quot; under Thrive Financially.</p>
         </div>
 
         <div className="card section" style={{ marginTop: 16 }}>

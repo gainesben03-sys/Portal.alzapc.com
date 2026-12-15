@@ -481,8 +481,8 @@ export const LIBRARY: Experience[] = [
     desc: "Stand up, move around, come back fresh. Every move has a seated option.",
     steps: [
       { name: "Stand and reach", secs: 45, how: "Stand up, reach both arms overhead and stretch tall.", easier: "Do it seated." },
-      { name: "March in place", secs: 90, how: "March in place at an easy pace. Swing your arms.", easier: "Seated marching: lift your knees one at a time." },
-      { name: "Side steps", secs: 60, how: "Step side to side, tapping your feet together.", easier: "Seated: tap your feet out to the sides." },
+      { name: "Take the stairs", secs: 90, how: "Find a staircase and climb a flight at an easy pace. Pause at the top, then come back down slowly.", easier: "Seated: lift one knee, then the other, for the full time." },
+      { name: "Find a window", secs: 60, how: "Walk to the nearest window and find three things moving outside.", easier: "Seated: look as far into the distance as you can and blink slowly." },
       { name: "Wall push-ups", secs: 60, how: "Hands on a wall at shoulder height. Bend your elbows, then push away. Go slow.", easier: "Push against your desk edge while seated." },
       { name: "Calf raises", secs: 45, how: "Hold the back of a chair. Rise up onto your toes, then lower slowly.", easier: "Seated: lift your heels while keeping your toes down." },
       { name: "Walk", secs: 120, how: "Walk somewhere, even just around the office or your home. Get a glass of water.", easier: "Seated: swing your arms and breathe deeply." },
@@ -508,7 +508,7 @@ export const LIBRARY: Experience[] = [
     short: "A short, simple strength circuit.",
     desc: "No equipment, low impact, about seven minutes. Rest any time you need to.",
     steps: [
-      { name: "Warm up: march", secs: 45, how: "March in place and swing your arms." },
+      { name: "Warm up: arm swings", secs: 45, how: "Swing your arms gently forward and back, then across your body. Let your shoulders loosen." },
       { name: "Chair squats", secs: 45, how: "Stand in front of a chair. Sit back slowly until you touch it, then stand up.", easier: "Use your hands on your knees or the armrests to help." },
       { name: "Rest", secs: 15, how: "Shake it out." },
       { name: "Wall push-ups", secs: 45, how: "Hands on the wall, bend your elbows, push back.", easier: "Stand closer to the wall." },
@@ -528,9 +528,9 @@ export const LIBRARY: Experience[] = [
     steps: [
       { name: "Shake out", secs: 30, how: "Shake your hands, arms, then legs. Loosen up." },
       { name: "Big arm circles", secs: 40, how: "Swing your arms in big circles, forward then back." },
-      { name: "Step touch", secs: 60, how: "Step side to side to your own beat. Add your arms if you like.", easier: "Seated: tap your feet side to side." },
+      { name: "Go somewhere", secs: 60, how: "Walk to the farthest room or hallway you can reach in 30 seconds, then walk back.", easier: "Seated: reach your arms out wide and twist side to side." },
       { name: "Reach and twist", secs: 40, how: "Reach your right hand across to the left, then switch. Keep it flowing." },
-      { name: "Fast feet", secs: 30, how: "Quick small steps in place.", easier: "Tap your toes quickly while seated." },
+      { name: "Calf raises", secs: 30, how: "Hold a counter or wall. Rise up onto your toes, then lower slowly.", easier: "Seated: lift your heels while your toes stay down." },
       { name: "Slow down", secs: 50, how: "March slowly and take big breaths." },
       { name: "Stretch tall", secs: 50, how: "Reach up, then fold forward softly. Come back up slowly." },
     ],
@@ -656,16 +656,25 @@ export const BREATHS: BreathPattern[] = [
 
 // ---------------- Sounds (generated in the browser) ----------------
 
-export type SoundId = "rain" | "ocean" | "forest" | "stream" | "brown" | "white" | "drone";
-export const SOUNDS: { id: SoundId; name: string; look: Look }[] = [
+export type MusicId = "spa" | "bowls" | "piano" | "chimes";
+export type NatureId = "rain" | "ocean" | "forest" | "stream" | "brown" | "white";
+export type SoundId = MusicId | NatureId;
+export const MUSIC: { id: MusicId; name: string; line: string; look: Look }[] = [
+  { id: "spa", name: "Spa", line: "Warm, slow and soft", look: "sand" },
+  { id: "bowls", name: "Singing bowls", line: "Low, ringing tones", look: "dusk" },
+  { id: "piano", name: "Soft piano", line: "Gentle notes, drifting", look: "night" },
+  { id: "chimes", name: "Wind chimes", line: "Light and airy", look: "sky" },
+];
+export const NATURE: { id: NatureId; name: string; look: Look }[] = [
   { id: "rain", name: "Rain", look: "sky" },
   { id: "ocean", name: "Ocean waves", look: "sea" },
   { id: "forest", name: "Forest", look: "forest" },
   { id: "stream", name: "Stream", look: "forest" },
-  { id: "drone", name: "Soft tones", look: "dusk" },
   { id: "brown", name: "Deep noise", look: "night" },
   { id: "white", name: "White noise", look: "sky" },
 ];
+export const SOUNDS: { id: SoundId; name: string; look: Look }[] = [...MUSIC, ...NATURE];
+export const isMusic = (id: string): id is MusicId => MUSIC.some((m) => m.id === id);
 
 // ---------------- Monthly themes and challenges ----------------
 
@@ -862,6 +871,6 @@ export interface TogetherData {
 export interface ThriveExtras {
   co: ThriveCompanySettings;
   pause?: { title: string; theme: string; url: string };
-  coach?: { name: string; firm: string; url: string };
+  coach?: { name: string; firm: string; url: string; youtube?: string };
   together?: TogetherData;
 }

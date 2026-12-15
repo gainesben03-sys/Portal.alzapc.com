@@ -25,12 +25,13 @@ export const PILLAR_DEFAULT: Record<"en" | "es", Record<Pillar, string>> = {
 };
 
 /** The financial coach employees can book directly. HR sets it once in the console. */
-export interface PausePartner { name: string; firm: string; url: string }
-export const DEFAULT_PARTNER: PausePartner = { name: "Chris", firm: "Wood Financial", url: "" };
+export interface PausePartner { name: string; firm: string; url: string; youtube?: string }
+export const DEFAULT_PARTNER: PausePartner = { name: "Chris", firm: "Wood Financial", url: "", youtube: "https://www.youtube.com/@woodfinancialstrategies" };
 export function cleanPartner(x: unknown): PausePartner {
   const o = (x ?? {}) as Record<string, unknown>;
   const url = String(o.url ?? "").trim().slice(0, 300);
-  return { name: String(o.name ?? DEFAULT_PARTNER.name).trim().slice(0, 60), firm: String(o.firm ?? DEFAULT_PARTNER.firm).trim().slice(0, 80), url: /^https:\/\//.test(url) ? url : "" };
+  const yt = String(o.youtube ?? DEFAULT_PARTNER.youtube ?? "").trim().replace(/[?&]si=[^&]*/, "").slice(0, 300);
+  return { name: String(o.name ?? DEFAULT_PARTNER.name).trim().slice(0, 60), firm: String(o.firm ?? DEFAULT_PARTNER.firm).trim().slice(0, 80), url: /^https:\/\//.test(url) ? url : "", youtube: /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(yt) ? yt : undefined };
 }
 
 export interface PauseRitual extends PauseWords {

@@ -57,6 +57,8 @@ Vercel → your project → **Settings → Environment Variables**. Add each for
 | `PORTAL_URL` | `https://portal.alzapc.com` |
 | `ANTHROPIC_API_KEY` | From console.anthropic.com (turns on Claude drafting) |
 | `ANTHROPIC_MODEL` | Optional. Defaults to `claude-sonnet-5-5` |
+| `ELEVENLABS_API_KEY` | Optional. The natural, soft voice in Alza Thrive (from elevenlabs.io). Without it, Thrive uses the device's own voice |
+| `ELEVENLABS_VOICE_ID` | Optional. A different ElevenLabs voice for Thrive. Defaults to a soft, calm voice |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Alerts: public key (generate a pair with `npx web-push generate-vapid-keys`) |
 | `VAPID_PRIVATE_KEY` | Alerts: private key from the same pair. Only ever in Vercel |
 | `VAPID_SUBJECT` | `mailto:ben@alzapc.com` |

@@ -5,7 +5,7 @@
 // including the employer. The server only counts opens, starts and finishes for the company.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  BREATHS, BreathId, BreathPattern, CAT_LABEL, CAT_LINE, Challenge, dailyPick, DROPS, EMPTY_SETTINGS, Experience, isQuick,
+  BREATHS, BreathId, BreathPattern, CAT_LABEL, MUSIC, NATURE, CAT_LINE, Challenge, dailyPick, DROPS, EMPTY_SETTINGS, Experience, isQuick,
   LIBRARY, libraryFor, Look, MOVE_CATS, MoveCat, Need, NEEDS, NOTE, RESET_CATS, ResetCat, SoundId, SOUNDS, Theme, themeFor,
 } from "@/lib/thrive";
 import { DEMO_ACCENT, DEMO_COMPANY } from "@/lib/state";
@@ -13,13 +13,14 @@ import { COACH_NOTE, PILLAR, ThriveCompanySettings, ThriveExtras } from "@/lib/t
 import { DEFAULT_PARTNER, PAUSE_SEED, published } from "@/lib/pause";
 import { DEMO_CELEBRATE, DEMO_SHOUTS } from "@/lib/shoutdemo";
 import { shortName } from "@/lib/recognition";
+import { BADGES, dealQuest, LEN_LABEL, Mission, missionLine, Quest, QuestLen, QuestLog, streakOf, swapMission, Where } from "@/lib/thrivequest";
 import { LIVE } from "@/lib/supabase";
 import { sound, voice } from "./thrivesound";
 
 type Company = { name: string; accent: string; logo: string | null };
 type Data = { company: Company; list: Experience[]; today: string; theme: Theme; featured: { from: string; id: string }[]; extras: ThriveExtras };
 type Route =
-  | { v: "home" } | { v: "move" } | { v: "reset" } | { v: "saved" } | { v: "sounds" } | { v: "challenge" } | { v: "money" } | { v: "together" }
+  | { v: "home" } | { v: "move" } | { v: "reset" } | { v: "saved" } | { v: "sounds" } | { v: "challenge" } | { v: "money" } | { v: "together" } | { v: "quest" } | { v: "letgo" } | { v: "ripple" }
   | { v: "need"; need: Need } | { v: "x"; id: string } | { v: "breathe"; pattern?: BreathId; min?: number };
 
 const store = {
@@ -33,7 +34,7 @@ const mins = (n: number) => `${n} min`;
 
 function parseHash(h: string): Route {
   const x = h.replace(/^#/, "");
-  if (x === "move" || x === "reset" || x === "saved" || x === "sounds" || x === "challenge" || x === "money" || x === "together") return { v: x };
+  if (x === "move" || x === "reset" || x === "saved" || x === "sounds" || x === "challenge" || x === "money" || x === "together" || x === "quest" || x === "letgo" || x === "ripple") return { v: x };
   if (x === "mind") return { v: "reset" };
   if (x === "breathe") return { v: "breathe" };
   let m = /^breathe-(box|slow|relax|even|before)(?:-(\d))?$/.exec(x);
@@ -103,6 +104,8 @@ const I = {
   wave: <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>,
   next: <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 5.5v13l9-6.5zM16.5 5.5h2v13h-2z" fill="currentColor" /></svg>,
   prev: <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M18 5.5v13l-9-6.5zM5.5 5.5h2v13h-2z" fill="currentColor" /></svg>,
+  leaf: <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 19c0-8 6-14 15-14 0 9-6 15-14 15M5 19l8-8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>,
+  ripple: <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="2.5" fill="currentColor" /><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" opacity=".7" /><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" strokeWidth="1.4" opacity=".4" /></svg>,
   check: <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>,
 };
 
@@ -174,6 +177,9 @@ export function ThriveView({ token }: { token: string }) {
       {r.v === "move" && <Mind c={ctx} side="move" />}
       {r.v === "money" && <Money c={ctx} />}
       {r.v === "together" && <Together c={ctx} />}
+      {r.v === "quest" && <QuestView c={ctx} />}
+      {r.v === "letgo" && <LetGo onClose={() => (history.length > 1 ? history.back() : go({ v: "reset" }))} />}
+      {r.v === "ripple" && <Ripple onClose={() => (history.length > 1 ? history.back() : go({ v: "reset" }))} />}
       {r.v === "need" && <NeedPage c={ctx} need={r.need} />}
       {r.v === "x" && (byId(r.id) ? <Detail c={ctx} e={byId(r.id)!} /> : <div className="tv-empty">That one isn&apos;t available anymore. <button className="tv-link" onClick={() => go({ v: "home" })}>Back to Thrive</button></div>)}
       {r.v === "saved" && <Saved c={ctx} />}
@@ -203,7 +209,7 @@ function Shell({ company, route, go, children }: { company?: Company; route?: Ro
     { r: { v: "money" }, label: PILLAR.money.short, full: PILLAR.money.name },
     { r: { v: "together" }, label: PILLAR.together.short, full: PILLAR.together.name },
   ];
-  const on = (t: Route) => route?.v === t.v || (t.v === "reset" && (route?.v === "move" || route?.v === "breathe" || route?.v === "sounds")) || (t.v === "home" && (route?.v === "need" || route?.v === "challenge" || route?.v === "saved"));
+  const on = (t: Route) => route?.v === t.v || (t.v === "reset" && (route?.v === "move" || route?.v === "breathe" || route?.v === "sounds" || route?.v === "quest" || route?.v === "letgo" || route?.v === "ripple")) || (t.v === "home" && (route?.v === "need" || route?.v === "challenge" || route?.v === "saved"));
   return (
     <div className="tv" style={company ? { ["--th-co" as string]: company.accent } : undefined}>
       <header className="tv-top">
@@ -385,9 +391,19 @@ function Mind({ c, side }: { c: Ctx; side: "reset" | "move" }) {
       {side === "reset" ? (
         <section className="tv-tools">
           <button onClick={() => c.go({ v: "breathe" })}><span className="tv-orb-mini" aria-hidden="true" /><b>Breathing</b><span>A guided breath you can follow</span></button>
-          <button onClick={() => c.go({ v: "sounds" })}><span className="tv-tool-i" aria-hidden="true">{I.wave}</span><b>Calm sounds</b><span>Rain, ocean, forest and more</span></button>
+          <button onClick={() => c.go({ v: "sounds" })}><span className="tv-tool-i" aria-hidden="true">{I.wave}</span><b>Calm music &amp; sounds</b><span>Spa, singing bowls, rain, ocean</span></button>
+          <button onClick={() => c.go({ v: "letgo" })}><span className="tv-tool-i leaf" aria-hidden="true">{I.leaf}</span><b>Let it go</b><span>Write a worry. Watch it float away.</span></button>
+          <button onClick={() => c.go({ v: "ripple" })}><span className="tv-tool-i pond" aria-hidden="true">{I.ripple}</span><b>Ripple pond</b><span>Tap the water. Breathe with it.</span></button>
         </section>
-      ) : co.wellhub ? <WellhubCard co={co} ping={c.ping} /> : null}
+      ) : (
+        <>
+          <button className="tv-quest-cta" onClick={() => c.go({ v: "quest" })}>
+            <Scene look="dawn" className="tv-quest-cta-art"><span className="tv-cards big" aria-hidden="true"><i /><i /><i /></span></Scene>
+            <span className="tv-quest-cta-in"><span className="tv-eyebrow dark">New · Move Quest</span><b>Get up. Go somewhere.</b><span>Pick 5, 15 or 30 minutes. Thrive deals you a quest: stairs, fresh air, a color hunt, a thank-you.</span><span className="tv-btn">Deal my quest</span></span>
+          </button>
+          {co.wellhub && <WellhubCard co={co} ping={c.ping} />}
+        </>
+      )}
       <SideHome c={c} side={side} />
       {side === "reset" && co.wellhub && <WellhubCard co={co} ping={c.ping} />}
       {co.helpPhone && <HelpCard co={co} ping={c.ping} />}
@@ -500,9 +516,16 @@ function Money({ c }: { c: Ctx }) {
             <h2>A 1:1 with a financial coach</h2>
             <p>Debt, saving, a first home, retirement, anything. {coach.name ? `You book directly with ${coach.name}${coach.firm ? ` at ${coach.firm}` : ""}` : "You book directly"}, so {company} never sees who books.</p>
           </div>
-          {coach.url ? <a className="tv-btn big" href={coach.url} target="_blank" rel="noreferrer" onClick={() => c.ping("start", "coach")}>Book a call</a> : <span className="tv-small">Booking opens soon.</span>}
+          {coach.url ? <a className="tv-btn big" href={coach.url} target="_blank" rel="noreferrer" onClick={() => c.ping("start", "coach")}>Meet with {coach.name || "your coach"}</a> : <span className="tv-small">Booking opens soon.</span>}
         </div>
       )}
+      {coach?.youtube && (
+        <a className="tv-yt" href={coach.youtube} target="_blank" rel="noreferrer" onClick={() => c.ping("start", "coach")}>
+          <span className="tv-yt-play" aria-hidden="true">{I.play}</span>
+          <span><b>Watch {coach.name || "your coach"} on YouTube</b><span>Short videos on saving, investing, debt and the money questions people actually ask.</span></span>
+        </a>
+      )}
+      <MoneyTools coachName={coach?.name} />
       {work.length > 0 && (
         <section className="tv-row">
           <div className="tv-row-h"><div><h2>Workshops</h2><p>Short, practical, and open to everyone.</p></div></div>
@@ -597,7 +620,7 @@ function demoExtras(): ThriveExtras {
   return {
     co: { wellhub: true, wellhubUrl: "https://wellhub.com", helpPhone: "1-800-555-0142", benefitsUrl: "https://example.com/benefits", retirement: "4% match from day one.", workshops: [{ title: "Money basics: a budget that works", when: "Thursday at noon · 30 minutes", url: "https://example.com" }] },
     pause: r ? { title: r.title, theme: r.theme, url: "/pause/demo" } : undefined,
-    coach: { ...DEFAULT_PARTNER, url: DEFAULT_PARTNER.url || "https://example.com" },
+    coach: { ...DEFAULT_PARTNER, url: DEFAULT_PARTNER.url || "https://example.com", youtube: DEFAULT_PARTNER.youtube },
     together: {
       shoutUrl: "/shout/demo",
       celebrate: DEMO_CELEBRATE.filter((x) => x.days >= -2 && x.days <= 7).map((x) => ({ name: x.name, kind: x.kind, when: x.when, days: x.days, years: x.years })),
@@ -675,15 +698,22 @@ function useWake(on: boolean) {
 function SoundPicker({ compact }: { compact?: boolean }) {
   const [, setN] = useState(0);
   useEffect(() => sound.on(() => setN((n) => n + 1)), []);
-  const cur = sound.playing();
+  const cur = sound.now();
   return (
     <div className={`tv-snd ${compact ? "compact" : ""}`}>
-      <label className="tv-snd-l" htmlFor="tv-bg">Background</label>
-      <select id="tv-bg" value={cur ?? ""} onChange={(e) => (e.target.value ? sound.play(e.target.value as SoundId) : sound.stop())}>
-        <option value="">None</option>
-        {SOUNDS.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-      </select>
-      <input type="range" min={0} max={1} step={0.05} value={sound.volume()} aria-label="Background volume" onChange={(e) => sound.setVolume(Number(e.target.value))} />
+      <label className="tv-snd-l"><span>Music</span>
+        <select value={cur.music ?? ""} onChange={(e) => (e.target.value ? sound.play(e.target.value as SoundId) : sound.stop("music"))} aria-label="Music">
+          <option value="">None</option>
+          {MUSIC.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+      </label>
+      <label className="tv-snd-l"><span>Nature</span>
+        <select value={cur.nature ?? ""} onChange={(e) => (e.target.value ? sound.play(e.target.value as SoundId) : sound.stop("nature"))} aria-label="Nature sound">
+          <option value="">None</option>
+          {NATURE.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+      </label>
+      <input type="range" min={0} max={1} step={0.05} value={sound.volume()} aria-label="Volume" onChange={(e) => sound.setVolume(Number(e.target.value))} />
     </div>
   );
 }
@@ -700,6 +730,8 @@ function Player({ e, k, onClose, onDone, fav, toggleFav }: { e: Experience; k: (
   const [talk, setTalk] = useState(() => store.get(k("voice"), true));
   const lastCue = useRef(-1);
   const doneRef = useRef(false);
+  const [, setVoiceReady] = useState(false);
+  useEffect(() => { void voice.ready().then(() => setVoiceReady(true)); }, []);
   useWake(run);
 
   const finish = useCallback(() => {
@@ -726,13 +758,14 @@ function Player({ e, k, onClose, onDone, fav, toggleFav }: { e: Experience; k: (
   useEffect(() => {
     if (!run || cueIx < 0 || cueIx === lastCue.current) return;
     lastCue.current = cueIx;
-    if (talk && !e.audioUrl) voice.say(cues[cueIx]);
+    if (talk && !e.audioUrl) { voice.say(cues[cueIx], `c.${e.id}.${cueIx}`); voice.prefetch(cueIx + 1 < cues.length ? `c.${e.id}.${cueIx + 1}` : undefined); }
   }, [cueIx, run, talk, e.audioUrl, cues]);
 
   useEffect(() => () => { voice.stop(); audio.current?.pause(); }, []);
 
   const toggle = () => {
     sound.unlock();
+    if (!run) { sound.startDefault(); voice.prefetch(cues.length ? `c.${e.id}.${Math.max(0, cueIx)}` : undefined); }
     if (done) return restart();
     if (e.audioUrl && audio.current) { if (run) audio.current.pause(); else void audio.current.play(); }
     if (run) voice.stop(); else { lastCue.current = -1; }
@@ -748,7 +781,7 @@ function Player({ e, k, onClose, onDone, fav, toggleFav }: { e: Experience; k: (
     if (e.audioUrl && audio.current) { audio.current.currentTime = 0; void audio.current.play(); }
     setRun(true);
   };
-  const setVoice = (v: boolean) => { setTalk(v); store.set(k("voice"), v); if (!v) voice.stop(); else if (run && cueIx >= 0) voice.say(cues[cueIx]); };
+  const setVoice = (v: boolean) => { setTalk(v); store.set(k("voice"), v); if (!v) voice.stop(); else if (run && cueIx >= 0) voice.say(cues[cueIx], `c.${e.id}.${cueIx}`); };
   const close = () => { voice.stop(); audio.current?.pause(); onClose(); };
   useEffect(() => { if (audio.current) audio.current.playbackRate = speed; }, [speed]);
   useEffect(() => {
@@ -790,7 +823,7 @@ function Player({ e, k, onClose, onDone, fav, toggleFav }: { e: Experience; k: (
           <button className="tv-icon" onClick={() => seek(15)} aria-label="Forward 15 seconds" disabled={done}>{I.fwd15}</button>
         </div>
         <div className="tv-player-opts">
-          {!e.audioUrl && voice.supported() && <button className={`tv-chip ${talk ? "on" : ""}`} onClick={() => setVoice(!talk)} aria-pressed={talk}>{I.voice(talk)}<span>{talk ? "Voice on" : "Voice off"}</span></button>}
+          {!e.audioUrl && voice.supported() && <button className={`tv-chip ${talk ? "on" : ""}`} onClick={() => setVoice(!talk)} aria-pressed={talk}>{I.voice(talk)}<span>{talk ? (voice.isNatural() ? "Voice on" : "Voice on (device)") : "Voice off"}</span></button>}
           <button className="tv-chip" onClick={restart}>{I.restart}<span>Restart</span></button>
           <label className="tv-chip"><span>Speed</span><select value={speed} onChange={(ev) => setSpeed(Number(ev.target.value))} aria-label="Playback speed"><option value={0.75}>0.75x</option><option value={1}>1x</option><option value={1.25}>1.25x</option></select></label>
         </div>
@@ -826,7 +859,8 @@ function MovePlayer({ e, onClose, onDone, fav, toggleFav }: { e: Experience; onC
     return () => clearInterval(id);
   }, [run]);
   useEffect(() => { if (run && left <= 0) goTo(ix + 1); }, [left, run, ix, goTo]);
-  useEffect(() => { if (talk && run && step) voice.say(`${step.name}. ${easy && step.easier ? step.easier : step.how}`); }, [ix, talk, run, easy, step]);
+  useEffect(() => { void voice.ready(); }, []);
+  useEffect(() => { if (talk && run && step) { voice.say(`${step.name}. ${easy && step.easier ? step.easier : step.how}`, `${easy && step.easier ? "e" : "s"}.${e.id}.${ix}`); voice.prefetch(ix + 1 < steps.length ? `s.${e.id}.${ix + 1}` : undefined); } }, [ix, talk, run, easy, step, e.id, steps.length]);
   useEffect(() => () => voice.stop(), []);
 
   const totalLeft = steps.slice(ix + 1).reduce((a, s) => a + s.secs, 0) + Math.max(0, left);
@@ -916,12 +950,13 @@ function Breathe({ initial, initialMin, onDone, onClose }: { initial?: BreathId;
   useEffect(() => {
     if (!run) return;
     const key = `${Math.floor(elapsed / cycle)}-${ph.k}`;
-    if (key !== lastPh.current) { lastPh.current = key; if (cue) voice.say(ph.label); }
+    if (key !== lastPh.current) { lastPh.current = key; if (cue) voice.say(ph.label, `b.${ph.k === "in" ? "in" : ph.k === "out" ? "out" : "hold"}`); }
   }, [elapsed, cycle, ph, run, cue]);
   useEffect(() => () => voice.stop(), []);
   void big;
 
-  const startIt = () => { sound.unlock(); setDone(false); setElapsed(0); lastPh.current = ""; setRun(true); };
+  useEffect(() => { void voice.ready().then((ok) => { if (ok) ["in", "hold", "out"].forEach((x) => voice.prefetch(`b.${x}`)); }); }, []);
+  const startIt = () => { sound.unlock(); sound.startDefault(); setDone(false); setElapsed(0); lastPh.current = ""; setRun(true); };
   return (
     <div className="tv-breathe">
       <Scene look="sea" className="tv-breathe-bg" />
@@ -999,20 +1034,22 @@ function useReducedMotion() {
 function Sounds() {
   const [, setN] = useState(0);
   useEffect(() => sound.on(() => setN((n) => n + 1)), []);
-  const cur = sound.playing();
+  const cur = sound.now();
   const sleepAt = sound.sleepAt();
   if (!sound.supported()) return <div className="tv-empty">This browser can&apos;t play the sounds. Try Chrome or Safari.</div>;
+  const tile = (s: { id: SoundId; name: string; look: Look; line?: string }, on: boolean) => (
+    <button key={s.id} className={`tv-sound ${on ? "on" : ""}`} aria-pressed={on} onClick={() => { sound.unlock(); sound.toggle(s.id); }}>
+      <Scene look={s.look} className="tv-sound-art"><span className="tv-sound-state">{on ? I.pause : I.play}</span></Scene>
+      <b>{s.name}</b>{s.line && <span className="tv-sound-line">{s.line}</span>}
+    </button>
+  );
   return (
     <>
-      <section className="tv-hello"><h1>Calm sounds</h1><p>Play one while you work, rest or fall asleep. It keeps playing while you browse Thrive.</p></section>
-      <div className="tv-sound-grid">
-        {SOUNDS.map((s) => (
-          <button key={s.id} className={`tv-sound ${cur === s.id ? "on" : ""}`} aria-pressed={cur === s.id} onClick={() => (cur === s.id ? sound.stop() : sound.play(s.id))}>
-            <Scene look={s.look} className="tv-sound-art"><span className="tv-sound-state">{cur === s.id ? I.pause : I.play}</span></Scene>
-            <b>{s.name}</b>
-          </button>
-        ))}
-      </div>
+      <section className="tv-hello"><h1>Calm sounds</h1><p>Pick some music, add a nature sound underneath if you like, and let it play while you work, rest or fall asleep. It keeps playing while you move around Thrive.</p></section>
+      <section className="tv-row"><div className="tv-row-h"><div><h2>Music</h2><p>Made for Thrive. Soft enough to work to.</p></div></div>
+        <div className="tv-sound-grid">{MUSIC.map((m) => tile(m, cur.music === m.id))}</div></section>
+      <section className="tv-row"><div className="tv-row-h"><div><h2>Nature</h2><p>Plays together with the music.</p></div></div>
+        <div className="tv-sound-grid">{NATURE.map((m) => tile(m, cur.nature === m.id))}</div></section>
       <div className="tv-sound-ctl">
         <label>Volume <input type="range" min={0} max={1} step={0.05} value={sound.volume()} onChange={(e) => sound.setVolume(Number(e.target.value))} /></label>
         <div className="tv-seg" role="group" aria-label="Sleep timer">
@@ -1028,12 +1065,14 @@ function Sounds() {
 function MiniSound({ go }: { go: (r: Route) => void }) {
   const [, setN] = useState(0);
   useEffect(() => sound.on(() => setN((n) => n + 1)), []);
+  const now = sound.now();
   const cur = sound.playing();
   if (!cur) return null;
+  const label = [now.music, now.nature].filter(Boolean).map((id) => SOUNDS.find((s) => s.id === id)?.name).join(" + ");
   return (
     <div className="tv-mini" role="region" aria-label="Sound playing">
       <span className="tv-mini-eq" aria-hidden="true"><i /><i /><i /></span>
-      <button className="tv-mini-t" onClick={() => go({ v: "sounds" })}>{SOUNDS.find((s) => s.id === cur)?.name}</button>
+      <button className="tv-mini-t" onClick={() => go({ v: "sounds" })}>{label}</button>
       <button className="tv-mini-x" onClick={() => sound.stop()} aria-label="Stop sound">{I.pause}</button>
     </div>
   );
@@ -1101,3 +1140,428 @@ function ChallengePage({ c }: { c: Ctx }) {
 
 /** For the Console preview: the built-in library count. */
 export const LIBRARY_SIZE = LIBRARY.length;
+
+// ================= Move Quest =================
+
+function QuestView({ c }: { c: Ctx }) {
+  const [len, setLen] = useState<QuestLen>(15);
+  const [where, setWhere] = useState<Where | "any">("any");
+  const [seated, setSeated] = useState(false);
+  const [q, setQ] = useState<Quest | null>(null);
+  const [flip, setFlip] = useState(0);
+  const [done, setDone] = useState<string[]>([]);
+  const [startAt, setStartAt] = useState<number | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const [finished, setFinished] = useState<{ newBadges: string[]; streak: number } | null>(null);
+  const [talk, setTalk] = useState(false);
+  const logKey = c.k("quests");
+  const [log, setLog] = useState<QuestLog>(() => store.get(logKey, { done: [] } as QuestLog));
+  const today = localToday();
+  const streak = streakOf(log, today);
+  useEffect(() => { if (!startAt) return; const id = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(id); }, [startAt]);
+  useEffect(() => { void voice.ready(); }, []);
+  useWake(!!startAt && !finished);
+  const left = q && startAt ? Math.max(0, q.len * 60 - (now - startAt) / 1000) : (q?.len ?? len) * 60;
+  const nextM = q?.missions.find((m) => !done.includes(m.id));
+  const say = (m?: Mission) => { if (talk && m && q) voice.say(missionLine(m, q.seated), `${q.seated && m.seated ? "ms" : "m"}.${m.id}`); };
+
+  const deal = () => {
+    sound.unlock();
+    const nq = dealQuest(len, where, seated);
+    setQ(nq); setDone([]); setStartAt(null); setFinished(null); setFlip((f) => f + 1);
+    sound.note(7);
+  };
+  const begin = () => { if (!q) return; sound.unlock(); setStartAt(Date.now()); c.ping("start", "quest"); sound.chime(); say(q.missions[0]); };
+  const check = (id: string) => {
+    if (!q) return;
+    const n = done.includes(id) ? done.filter((x) => x !== id) : [...done, id];
+    setDone(n);
+    if (!done.includes(id)) {
+      sound.note(5 + Math.min(8, n.length));
+      const rest = q.missions.filter((m) => !n.includes(m.id));
+      if (!rest.length) finish(n); else say(rest[0]);
+    }
+  };
+  const finish = (d = done) => {
+    if (!q) return;
+    const tags = [...new Set(q.missions.filter((m) => d.includes(m.id)).flatMap((m) => m.tags))];
+    if (q.where === "outside") tags.push("outdoors");
+    const before = BADGES.filter((b) => b.test(log, streak)).map((b) => b.id);
+    const nl: QuestLog = { done: [...log.done, { at: new Date().toISOString(), len: q.len, tags, theme: q.title }].slice(-200) };
+    const st = streakOf(nl, today);
+    const after = BADGES.filter((b) => b.test(nl, st)).map((b) => b.id);
+    setLog(nl); store.set(logKey, nl);
+    setFinished({ newBadges: after.filter((x) => !before.includes(x)), streak: st });
+    setStartAt(null);
+    voice.stop(); sound.cheer();
+    c.ping("complete", "quest");
+  };
+  const earned = BADGES.filter((b) => b.test(log, streak));
+  const lenOpts: QuestLen[] = [5, 15, 30];
+  const whereOpts: [Where | "any", string][] = [["work", "At work"], ["inside", "Inside"], ["outside", "Outside"], ["any", "Surprise me"]];
+
+  if (finished && q) return (
+    <div className="tv-quest-done">
+      <Confetti />
+      <span className="tv-eyebrow dark">{q.title}</span>
+      <h1>Quest complete.</h1>
+      <p>{done.length} of {q.missions.length} missions, done. {finished.streak > 1 ? `That's ${finished.streak} days in a row.` : "Come back tomorrow to start a streak."}</p>
+      {finished.newBadges.length > 0 && (
+        <div className="tv-badges new">{finished.newBadges.map((id) => { const b = BADGES.find((x) => x.id === id)!; return <div key={id} className="tv-badge on"><Medal /><b>{b.name}</b><span>{b.line}</span></div>; })}</div>
+      )}
+      <div className="tv-after"><button className="tv-btn big" onClick={deal}>Deal another</button><button className="tv-btn big ghost-dark" onClick={() => { setQ(null); setFinished(null); }}>Done</button></div>
+    </div>
+  );
+
+  return (
+    <>
+      <Scene look="dawn" className="tv-hero pillar quest">
+        <div className="tv-hero-in">
+          <span className="tv-eyebrow">Move Quest</span>
+          <h1>{q ? q.title : "Get up. Go somewhere."}</h1>
+          <p>{q ? q.line : "Pick your time. Thrive deals you a quest of real missions: stairs, fresh air, a color hunt, a thank-you. Never walking in place."}</p>
+        </div>
+      </Scene>
+
+      {!q && (
+        <div className="tv-quest-set">
+          <div className="tv-qrow"><span>How long?</span><div className="tv-seg big">{lenOpts.map((l) => <button key={l} className={len === l ? "on" : ""} aria-pressed={len === l} onClick={() => setLen(l)}>{l} min</button>)}</div></div>
+          <div className="tv-qrow"><span>Where are you?</span><div className="tv-seg big">{whereOpts.map(([w, l]) => <button key={w} className={where === w ? "on" : ""} aria-pressed={where === w} onClick={() => setWhere(w)}>{l}</button>)}</div></div>
+          <label className="tv-switch dark"><input type="checkbox" checked={seated} onChange={(e) => setSeated(e.target.checked)} /> <span>Give me seated options</span></label>
+          <button className="tv-btn big deal" onClick={deal}><span className="tv-cards" aria-hidden="true"><i /><i /><i /></span><span>Deal my quest</span></button>
+        </div>
+      )}
+
+      {q && (
+        <div key={flip} className="tv-quest-card">
+          <div className="tv-quest-top">
+            <div><b>{LEN_LABEL[q.len]}</b><span>{q.where === "work" ? "At work" : q.where === "inside" ? "Inside" : "Outside"}{q.seated ? " · seated options" : ""}</span></div>
+            <div className={`tv-qtime ${startAt ? "on" : ""}`} aria-live="off">{fmt(left)}</div>
+          </div>
+          <div className="tv-qbar"><i style={{ width: `${(done.length / q.missions.length) * 100}%` }} /></div>
+          <ol className="tv-missions">
+            {q.missions.map((m, i) => {
+              const on = done.includes(m.id);
+              const cur = startAt && nextM?.id === m.id;
+              return (
+                <li key={m.id} className={`${on ? "done" : ""} ${cur ? "cur" : ""}`}>
+                  <button className="tv-mcheck" onClick={() => check(m.id)} aria-pressed={on} aria-label={on ? `Undo: ${m.text}` : `Done: ${m.text}`} disabled={!startAt && !on}>{on ? I.check : <span>{i + 1}</span>}</button>
+                  <div><b>{q.seated && m.seated ? m.seated : m.text}</b>{!(q.seated && m.seated) && m.how && <p>{m.how}</p>}<span className="tv-mmins">about {m.mins} min</span></div>
+                  {!startAt && <button className="tv-swap" onClick={() => setQ(swapMission(q, m.id))} aria-label={`Swap: ${m.text}`} title="Swap this one">{I.restart}</button>}
+                </li>
+              );
+            })}
+          </ol>
+          {!startAt ? (
+            <div className="tv-after left">
+              <button className="tv-btn big" onClick={begin}>{I.play}<span>Start the quest</span></button>
+              <button className="tv-btn big ghost-dark" onClick={deal}>Deal again</button>
+              {voice.supported() && <label className="tv-switch dark"><input type="checkbox" checked={talk} onChange={(e) => setTalk(e.target.checked)} /> <span>Read missions aloud</span></label>}
+            </div>
+          ) : (
+            <div className="tv-after left">
+              <button className="tv-btn big" onClick={() => finish()}>{left <= 0 ? "Time! Finish the quest" : "Finish the quest"}</button>
+              <span className="tv-small">Tap each mission when you&apos;ve done it.</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      <section className="tv-row">
+        <div className="tv-row-h"><div><h2>Your quests</h2><p>Only on this device. Nobody else sees them.</p></div></div>
+        <div className="tv-qstats">
+          <div><b>{log.done.length}</b><span>quests done</span></div>
+          <div><b>{streak}</b><span>day streak</span></div>
+          <div><b>{log.done.reduce((a, d) => a + d.len, 0)}</b><span>minutes moving</span></div>
+        </div>
+        <div className="tv-badges">{BADGES.map((b) => { const on = earned.some((e) => e.id === b.id); return <div key={b.id} className={`tv-badge ${on ? "on" : ""}`}><Medal /><b>{b.name}</b><span>{b.line}</span></div>; })}</div>
+      </section>
+      <p className="tv-note">{NOTE}</p>
+    </>
+  );
+}
+
+function Medal() {
+  return <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M13 3h6l3 9h-6zM27 3h-6l-3 9h6z" fill="currentColor" opacity=".45" /><circle cx="20" cy="25" r="12" fill="currentColor" /><path d="M20 18l2 4.3 4.7.6-3.4 3.3.9 4.6-4.2-2.3-4.2 2.3.9-4.6-3.4-3.3 4.7-.6z" fill="#fff" /></svg>;
+}
+
+function Confetti() {
+  const bits = useMemo(() => Array.from({ length: 70 }, (_, i) => ({ l: Math.random() * 100, d: Math.random() * 0.8, s: 0.7 + Math.random() * 0.9, r: Math.random() * 360, c: ["#e7b884", "#17505d", "#c4583a", "#7fd1a4", "#8a8fbf"][i % 5] })), []);
+  return <div className="tv-confetti" aria-hidden="true">{bits.map((b, i) => <i key={i} style={{ left: `${b.l}%`, background: b.c, animationDelay: `${b.d}s`, animationDuration: `${2.2 + b.s}s`, transform: `rotate(${b.r}deg)` }} />)}</div>;
+}
+
+// ================= Let It Go =================
+
+function LetGo({ onClose }: { onClose: () => void }) {
+  const [text, setText] = useState("");
+  const [phase, setPhase] = useState<"write" | "go" | "gone">("write");
+  const words = useMemo(() => text.trim().split(/\s+/).filter(Boolean).slice(0, 80).map((w) => ({ w, x: (Math.random() - 0.5) * 220, r: (Math.random() - 0.5) * 90, d: Math.random() * 1.4 })), [text, phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => voice.stop(), []);
+  const go = () => { if (!text.trim()) return; sound.unlock(); sound.startDefault(); setPhase("go"); setTimeout(() => { setPhase("gone"); setText(""); sound.chime(); }, 4200); };
+  return (
+    <div className="tv-breathe">
+      <Scene look="dusk" className="tv-breathe-bg" />
+      <div className="tv-breathe-in">
+        <div className="tv-player-top"><button className="tv-icon" onClick={onClose} aria-label="Close">{I.close}</button><span className="tv-eyebrow">Let it go</span><span style={{ width: 40 }} /></div>
+        {phase === "write" && (
+          <div className="tv-br-pick">
+            <h1>What&apos;s weighing on you?</h1>
+            <p>Write it down. A worry, a frustration, a to-do that won&apos;t leave you alone. Then let it float away. Nothing is saved or sent anywhere.</p>
+            <textarea className="tv-letgo-in" value={text} onChange={(e) => setText(e.target.value)} placeholder="I keep thinking about…" aria-label="What's weighing on you" maxLength={600} />
+            <button className="tv-btn big light" onClick={go} disabled={!text.trim()}>Let it go</button>
+          </div>
+        )}
+        {phase === "go" && (
+          <div className="tv-letgo-fly" aria-live="polite">
+            {words.map((x, i) => <span key={i} style={{ ["--x" as string]: `${x.x}px`, ["--r" as string]: `${x.r}deg`, animationDelay: `${x.d}s` }}>{x.w}</span>)}
+          </div>
+        )}
+        {phase === "gone" && (
+          <div className="tv-move-done">
+            <h1>Gone, for now.</h1>
+            <p>You don&apos;t have to carry it this minute. Take one slow breath. If it comes back, you can always let it go again.</p>
+            <div className="tv-after"><button className="tv-btn light" onClick={() => setPhase("write")}>Let go of something else</button><button className="tv-btn ghost" onClick={onClose}>Done</button></div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ================= Ripple Pond =================
+
+function Ripple({ onClose }: { onClose: () => void }) {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  const rings = useRef<{ x: number; y: number; t: number; big?: boolean }[]>([]);
+  const [hint, setHint] = useState("Tap the water.");
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    sound.unlock(); sound.startDefault();
+    const cv = ref.current!;
+    const g = cv.getContext("2d")!;
+    let raf = 0, alive = true;
+    const size = () => { const d = devicePixelRatio || 1; cv.width = cv.clientWidth * d; cv.height = cv.clientHeight * d; g.setTransform(d, 0, 0, d, 0, 0); };
+    size(); addEventListener("resize", size);
+    let lastBreath = 0;
+    const draw = (now: number) => {
+      if (!alive) return;
+      const w = cv.clientWidth, h = cv.clientHeight;
+      const grd = g.createRadialGradient(w / 2, h * 0.45, 20, w / 2, h / 2, Math.max(w, h));
+      grd.addColorStop(0, "#2f6f7a"); grd.addColorStop(1, "#0d2430");
+      g.fillStyle = grd; g.fillRect(0, 0, w, h);
+      // a slow breathing ripple from the center every 10 seconds
+      if (now - lastBreath > 10000) { lastBreath = now; rings.current.push({ x: w / 2, y: h / 2, t: now, big: true }); setHint("Breathe in as it grows... and out as it fades."); }
+      rings.current = rings.current.filter((r) => now - r.t < (r.big ? 10000 : 4500));
+      for (const r of rings.current) {
+        const age = (now - r.t) / (r.big ? 10000 : 4500);
+        const max = r.big ? Math.max(w, h) * 0.55 : 240;
+        for (let k = 0; k < (r.big ? 2 : 3); k++) {
+          const rad = Math.max(0, age * max - k * 18);
+          g.beginPath(); g.arc(r.x, r.y, rad, 0, Math.PI * 2);
+          g.strokeStyle = `rgba(220,245,245,${(1 - age) * (r.big ? 0.35 : 0.6) / (k + 1)})`;
+          g.lineWidth = r.big ? 3 : 2; g.stroke();
+        }
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => { alive = false; cancelAnimationFrame(raf); removeEventListener("resize", size); };
+  }, []);
+  const tap = (e: React.PointerEvent) => {
+    const b = ref.current!.getBoundingClientRect();
+    const x = e.clientX - b.left, y = e.clientY - b.top;
+    rings.current.push({ x, y, t: performance.now() });
+    sound.note(Math.round((1 - y / b.height) * 9) + 2);
+  };
+  return (
+    <div className="tv-ripple">
+      <canvas ref={ref} onPointerDown={tap} aria-label="A calm pond. Tap to make ripples and soft notes." role="img" />
+      <div className="tv-ripple-top"><button className="tv-icon" onClick={onClose} aria-label="Close">{I.close}</button><span className="tv-eyebrow">Ripple pond</span><span style={{ width: 40 }} /></div>
+      <p className="tv-ripple-hint" aria-live="polite">{reduced ? "Tap the water. Each tap is a soft note." : hint}</p>
+      <div className="tv-ripple-snd"><SoundPicker compact /></div>
+    </div>
+  );
+}
+
+// ================= Money tools =================
+
+const money = (n: number) => (Number.isFinite(n) ? n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }) : "–");
+const num = (v: string) => Math.max(0, Number(String(v).replace(/[^\d.]/g, "")) || 0);
+function NumIn({ id, label, value, set, pre, suf }: { id: string; label: string; value: string; set: (v: string) => void; pre?: string; suf?: string }) {
+  return <label className="tv-num" htmlFor={id}><span>{label}</span><span className="tv-num-box">{pre && <i>{pre}</i>}<input id={id} inputMode="decimal" value={value} onChange={(e) => set(e.target.value)} />{suf && <i>{suf}</i>}</span></label>;
+}
+
+function MoneyTools({ coachName }: { coachName?: string }) {
+  const [tool, setTool] = useState<"grow" | "coffee" | "match" | "rainy" | "debt">("grow");
+  const tabs: [typeof tool, string][] = [["grow", "Watch it grow"], ["coffee", "Coffee math"], ["match", "401(k) match"], ["rainy", "Rainy day fund"], ["debt", "Debt-free date"]];
+  return (
+    <section className="tv-row">
+      <div className="tv-row-h"><div><h2>Money tools</h2><p>Play with the numbers. Nothing you type is saved or sent anywhere.</p></div></div>
+      <div className="tv-mtabs" role="tablist">{tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tool === k} className={tool === k ? "on" : ""} onClick={() => setTool(k)}>{l}</button>)}</div>
+      <div className="tv-mtool">
+        {tool === "grow" && <Grow />}
+        {tool === "coffee" && <Coffee />}
+        {tool === "match" && <Match />}
+        {tool === "rainy" && <Rainy />}
+        {tool === "debt" && <Debt />}
+      </div>
+      <p className="tv-note">For learning only, using simple assumptions. Not financial advice.{coachName ? ` For your own situation, meet with ${coachName}.` : ""}</p>
+    </section>
+  );
+}
+
+function fv(start: number, monthly: number, ratePct: number, years: number) {
+  const r = ratePct / 100 / 12; const n = Math.round(years * 12);
+  if (!r) return start + monthly * n;
+  return start * Math.pow(1 + r, n) + monthly * ((Math.pow(1 + r, n) - 1) / r);
+}
+
+function Grow() {
+  const [start, setStart] = useState("1000");
+  const [monthly, setMonthly] = useState("200");
+  const [rate, setRate] = useState(7);
+  const [years, setYears] = useState(25);
+  const s = num(start), m = num(monthly);
+  const total = fv(s, m, rate, years);
+  const put = s + m * years * 12;
+  const marks = Array.from({ length: 5 }, (_, i) => Math.round(((i + 1) * years) / 5));
+  const maxV = fv(s, m, rate, years);
+  return (
+    <div className="tv-tool">
+      <div className="tv-tool-in">
+        <NumIn id="g-start" label="Starting amount" value={start} set={setStart} pre="$" />
+        <NumIn id="g-mo" label="Add each month" value={monthly} set={setMonthly} pre="$" />
+        <label className="tv-range" htmlFor="g-yr"><span>Years: <b>{years}</b></span><input id="g-yr" type="range" min={1} max={45} value={years} onChange={(e) => setYears(Number(e.target.value))} /></label>
+        <label className="tv-range" htmlFor="g-rt"><span>Yearly growth: <b>{rate}%</b></span><input id="g-rt" type="range" min={0} max={12} step={0.5} value={rate} onChange={(e) => setRate(Number(e.target.value))} /></label>
+      </div>
+      <div className="tv-tool-out">
+        <span className="tv-small">In {years} years you could have</span>
+        <b className="tv-big-money">{money(total)}</b>
+        <span className="tv-small">You put in {money(put)}. Growth adds <b>{money(Math.max(0, total - put))}</b>.</span>
+        <div className="tv-bars" aria-hidden="true">
+          {marks.map((y) => { const v = fv(s, m, rate, y); const p = s + m * y * 12; return (
+            <div key={y} className="tv-bar-col"><div className="tv-bar-stack" style={{ height: `${Math.max(4, (v / Math.max(1, maxV)) * 100)}%` }}><i className="grow" style={{ height: `${Math.max(0, ((v - p) / Math.max(1, v)) * 100)}%` }} /><i className="put" /></div><span>{y}y</span></div>
+          ); })}
+        </div>
+        <div className="tv-legend"><span><i className="put" />What you put in</span><span><i className="grow" />Growth</span></div>
+      </div>
+    </div>
+  );
+}
+
+function Coffee() {
+  const [daily, setDaily] = useState("6");
+  const [days, setDays] = useState(5);
+  const d = num(daily);
+  const yr = d * days * 52;
+  const ten = fv(0, (d * days * 52) / 12, 7, 10);
+  const thirty = fv(0, (d * days * 52) / 12, 7, 30);
+  return (
+    <div className="tv-tool">
+      <div className="tv-tool-in">
+        <NumIn id="c-d" label="A small daily spend (coffee, lunch out, an app)" value={daily} set={setDaily} pre="$" />
+        <label className="tv-range" htmlFor="c-days"><span>Days a week: <b>{days}</b></span><input id="c-days" type="range" min={1} max={7} value={days} onChange={(e) => setDays(Number(e.target.value))} /></label>
+      </div>
+      <div className="tv-tool-out">
+        <span className="tv-small">That&apos;s about</span>
+        <b className="tv-big-money">{money(yr)} a year</b>
+        <span className="tv-small">If you saved half of it and it grew at 7% a year:</span>
+        <div className="tv-pair"><div><b>{money(ten / 2)}</b><span>in 10 years</span></div><div><b>{money(thirty / 2)}</b><span>in 30 years</span></div></div>
+        <span className="tv-small">No guilt. Enjoy the coffee. Just know what it adds up to.</span>
+      </div>
+    </div>
+  );
+}
+
+function Match() {
+  const [pay, setPay] = useState("60000");
+  const [mine, setMine] = useState("3");
+  const [match, setMatch] = useState("100");
+  const [cap, setCap] = useState("4");
+  const p = num(pay), me = num(mine), mt = num(match), cp = num(cap);
+  const get = (p * Math.min(me, cp) * mt) / 10000;
+  const full = (p * cp * mt) / 10000;
+  const missing = Math.max(0, full - get);
+  return (
+    <div className="tv-tool">
+      <div className="tv-tool-in">
+        <NumIn id="m-pay" label="Your yearly pay" value={pay} set={setPay} pre="$" />
+        <NumIn id="m-me" label="What you put in" value={mine} set={setMine} suf="%" />
+        <NumIn id="m-match" label="Your employer matches" value={match} set={setMatch} suf="%" />
+        <NumIn id="m-cap" label="...of what you put in, up to" value={cap} set={setCap} suf="% of pay" />
+      </div>
+      <div className="tv-tool-out">
+        {missing > 0 ? (
+          <><span className="tv-small">You could be getting</span><b className="tv-big-money">{money(missing)} more a year</b><span className="tv-small">Put in {cp}% instead of {me}% to get the full match. That&apos;s free money from your employer, before any growth.</span></>
+        ) : (
+          <><span className="tv-small">Nice.</span><b className="tv-big-money">You get the full match</b><span className="tv-small">That&apos;s {money(full)} a year from your employer on top of your pay.</span></>
+        )}
+        <span className="tv-small">Not sure of your numbers? Check your benefits site or ask HR.</span>
+      </div>
+    </div>
+  );
+}
+
+function Rainy() {
+  const [need, setNeed] = useState("3000");
+  const [months, setMonths] = useState(3);
+  const [have, setHave] = useState("500");
+  const [save, setSave] = useState("150");
+  const goal = num(need) * months;
+  const gap = Math.max(0, goal - num(have));
+  const m = num(save) ? Math.ceil(gap / num(save)) : Infinity;
+  const pct = goal ? Math.min(100, (num(have) / goal) * 100) : 0;
+  const when = Number.isFinite(m) ? new Date(new Date().getFullYear(), new Date().getMonth() + m, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : "";
+  return (
+    <div className="tv-tool">
+      <div className="tv-tool-in">
+        <NumIn id="r-need" label="Your must-pay bills each month" value={need} set={setNeed} pre="$" />
+        <div className="tv-num"><span>Cushion</span><div className="tv-seg">{[1, 3, 6].map((x) => <button key={x} className={months === x ? "on" : ""} aria-pressed={months === x} onClick={() => setMonths(x)}>{x} month{x > 1 ? "s" : ""}</button>)}</div></div>
+        <NumIn id="r-have" label="Saved so far" value={have} set={setHave} pre="$" />
+        <NumIn id="r-save" label="You can set aside each month" value={save} set={setSave} pre="$" />
+      </div>
+      <div className="tv-tool-out">
+        <span className="tv-small">Your goal</span>
+        <b className="tv-big-money">{money(goal)}</b>
+        <div className="tv-jar" aria-hidden="true"><i style={{ height: `${pct}%` }} /></div>
+        <span className="tv-small">{gap === 0 ? "You're already there. Well done." : Number.isFinite(m) ? <>About <b>{m} month{m === 1 ? "" : "s"}</b> to go. You&apos;d get there around {when}.</> : "Add a monthly amount to see when you'd get there."}</span>
+      </div>
+    </div>
+  );
+}
+
+function Debt() {
+  const [bal, setBal] = useState("5000");
+  const [apr, setApr] = useState("22");
+  const [pay, setPay] = useState("200");
+  const sim = (extra: number) => {
+    let b = num(bal), months = 0, interest = 0;
+    const r = num(apr) / 100 / 12, p = num(pay) + extra;
+    if (p <= b * r) return { months: Infinity, interest: Infinity };
+    while (b > 0.5 && months < 600) { const i = b * r; interest += i; b = b + i - p; months++; }
+    return { months, interest };
+  };
+  const a = sim(0), b = sim(50);
+  const y = (m: number) => (m >= 12 ? `${Math.floor(m / 12)} yr ${m % 12 ? `${m % 12} mo` : ""}`.trim() : `${m} mo`);
+  return (
+    <div className="tv-tool">
+      <div className="tv-tool-in">
+        <NumIn id="d-bal" label="What you owe" value={bal} set={setBal} pre="$" />
+        <NumIn id="d-apr" label="Interest rate (APR)" value={apr} set={setApr} suf="%" />
+        <NumIn id="d-pay" label="What you pay each month" value={pay} set={setPay} pre="$" />
+      </div>
+      <div className="tv-tool-out">
+        {!Number.isFinite(a.months) ? (
+          <><b className="tv-big-money">Payment too low</b><span className="tv-small">At this rate the interest grows faster than you pay it down. Even a little more each month makes a real difference.</span></>
+        ) : (
+          <>
+            <span className="tv-small">Debt-free in</span>
+            <b className="tv-big-money">{y(a.months)}</b>
+            <span className="tv-small">You&apos;d pay about {money(a.interest)} in interest.</span>
+            <div className="tv-pair"><div><b>{y(b.months)}</b><span>with $50 more a month</span></div><div><b>{money(a.interest - b.interest)}</b><span>less interest</span></div></div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
