@@ -25,13 +25,27 @@ export const PILLAR_DEFAULT: Record<"en" | "es", Record<Pillar, string>> = {
 };
 
 /** The financial coach employees can book directly. HR sets it once in the console. */
-export interface PausePartner { name: string; firm: string; url: string; youtube?: string }
+export interface PausePartner { name: string; firm: string; url: string; youtube?: string; videos?: string[] }
+
+/** Pulls the 11-character video id out of a YouTube link or a pasted embed code. */
+export function ytId(s: string): string | null {
+  const m = String(s).match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^"'\s]*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/i);
+  if (m) return m[1];
+  const bare = String(s).trim();
+  return /^[\w-]{11}$/.test(bare) ? bare : null;
+}
+export function cleanVideos(x: unknown): string[] {
+  const list = Array.isArray(x) ? x : typeof x === "string" ? x.split(/\n|(?=<iframe)/) : [];
+  const out: string[] = [];
+  for (const v of list) { const id = ytId(String(v)); if (id && !out.includes(id)) out.push(id); }
+  return out.slice(0, 8);
+}
 export const DEFAULT_PARTNER: PausePartner = { name: "Chris", firm: "Wood Financial", url: "", youtube: "https://www.youtube.com/@woodfinancialstrategies" };
 export function cleanPartner(x: unknown): PausePartner {
   const o = (x ?? {}) as Record<string, unknown>;
   const url = String(o.url ?? "").trim().slice(0, 300);
   const yt = String(o.youtube ?? DEFAULT_PARTNER.youtube ?? "").trim().replace(/[?&]si=[^&]*/, "").slice(0, 300);
-  return { name: String(o.name ?? DEFAULT_PARTNER.name).trim().slice(0, 60), firm: String(o.firm ?? DEFAULT_PARTNER.firm).trim().slice(0, 80), url: /^https:\/\//.test(url) ? url : "", youtube: /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(yt) ? yt : undefined };
+  return { name: String(o.name ?? DEFAULT_PARTNER.name).trim().slice(0, 60), firm: String(o.firm ?? DEFAULT_PARTNER.firm).trim().slice(0, 80), url: /^https:\/\//.test(url) ? url : "", youtube: /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(yt) ? yt : undefined, videos: cleanVideos(o.videos) };
 }
 
 export interface PauseRitual extends PauseWords {

@@ -500,6 +500,34 @@ function recommend(c: Ctx): Experience[] {
 
 // ---------------- Thrive Financially ----------------
 
+/** Short videos from the financial coach. Thumbnails only until someone taps, so nothing loads from YouTube on its own. */
+function CoachVideos({ c, coach }: { c: Ctx; coach: NonNullable<ThriveExtras["coach"]> }) {
+  const vids = coach.videos ?? [];
+  const [on, setOn] = useState<string | null>(null);
+  const who = coach.name || "your coach";
+  const open = (id: string) => { sound.stop(); setOn(id); c.ping("start", "coach"); };
+  return (
+    <section className="tv-row tv-tips">
+      <div className="tv-row-h"><div><h2>Tips from {who}</h2><p>A few minutes each. Saving, investing, debt and the questions people actually ask.</p></div></div>
+      {on && (
+        <div className="tv-tip-player">
+          <iframe src={`https://www.youtube-nocookie.com/embed/${on}?autoplay=1&rel=0&modestbranding=1&playsinline=1`} title={`Tip from ${who}`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
+        </div>
+      )}
+      <div className="tv-tip-strip">
+        {vids.map((id, i) => (
+          <button key={id} className={`tv-tip ${on === id ? "on" : ""}`} onClick={() => open(id)} aria-label={`Play tip ${i + 1} from ${who}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`} alt="" loading="lazy" />
+            <span className="tv-tip-play" aria-hidden="true">{on === id ? "Playing" : I.play}</span>
+          </button>
+        ))}
+      </div>
+      {coach.youtube && <a className="tv-tip-more" href={coach.youtube} target="_blank" rel="noreferrer">More from {who} on YouTube →</a>}
+    </section>
+  );
+}
+
 function Money({ c }: { c: Ctx }) {
   const { co, coach } = c.data.extras;
   const company = c.data.company.name;
@@ -519,12 +547,12 @@ function Money({ c }: { c: Ctx }) {
           {coach.url ? <a className="tv-btn big" href={coach.url} target="_blank" rel="noreferrer" onClick={() => c.ping("start", "coach")}>Meet with {coach.name || "your coach"}</a> : <span className="tv-small">Booking opens soon.</span>}
         </div>
       )}
-      {coach?.youtube && (
+      {coach && (coach.videos?.length ? <CoachVideos c={c} coach={coach} /> : coach.youtube ? (
         <a className="tv-yt" href={coach.youtube} target="_blank" rel="noreferrer" onClick={() => c.ping("start", "coach")}>
           <span className="tv-yt-play" aria-hidden="true">{I.play}</span>
           <span><b>Watch {coach.name || "your coach"} on YouTube</b><span>Short videos on saving, investing, debt and the money questions people actually ask.</span></span>
         </a>
-      )}
+      ) : null)}
       <MoneyTools coachName={coach?.name} />
       {work.length > 0 && (
         <section className="tv-row">

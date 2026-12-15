@@ -111,7 +111,7 @@ export async function extrasFor(db: SupabaseClient, c: ThriveClient, base: strin
   const ritual = pz ? published(pz.rituals, today)[0] : undefined;
   const out: ThriveExtras = { co };
   if (ritual) out.pause = { title: ritual.title, theme: ritual.theme, url: pauseUrl(c.id, base) };
-  if (co.coach !== false && pz?.partner) out.coach = { name: pz.partner.name, firm: pz.partner.firm, url: pz.partner.url, youtube: pz.partner.youtube };
+  if (co.coach !== false && pz?.partner) out.coach = { name: pz.partner.name, firm: pz.partner.firm, url: pz.partner.url, youtube: pz.partner.youtube, videos: pz.partner.videos };
   const rec = c.cfg.recognition;
   if (c.cfg.modules?.recognition && rec?.token) {
     const roster = await rosterFor(db, c.id);

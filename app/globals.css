@@ -4426,3 +4426,14 @@ li.cur .tv-mcheck { border-color: #c4583a; color: #c4583a; animation: tv-ping 1.
 .tva-voice b { font-size: 14.5px; }
 .tva-voice span { font-size: 12.5px; color: var(--muted); }
 .tva-voice.on { border-color: var(--accent); background: var(--soft, #f1ede4); }
+
+/* Tips from the financial coach */
+.tv-tips .tv-tip-player { position: relative; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #000; margin-bottom: 12px; }
+.tv-tips .tv-tip-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.tv-tip-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 46%); gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+.tv-tip { position: relative; aspect-ratio: 16 / 9; border: 2px solid transparent; border-radius: 14px; overflow: hidden; padding: 0; background: var(--th-card); cursor: pointer; scroll-snap-align: start; }
+.tv-tip.on { border-color: var(--tv-gold, #c9a24a); }
+.tv-tip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tv-tip-play { position: absolute; left: 10px; bottom: 10px; min-width: 40px; height: 40px; padding: 0 8px; border-radius: 999px; background: rgba(20, 28, 48, .78); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 600; }
+.tv-tip-play svg { width: 20px; height: 20px; }
+.tv-tip-more { display: inline-block; margin-top: 10px; font-weight: 600; color: inherit; }

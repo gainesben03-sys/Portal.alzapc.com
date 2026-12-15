@@ -884,6 +884,6 @@ export interface TogetherData {
 export interface ThriveExtras {
   co: ThriveCompanySettings;
   pause?: { title: string; theme: string; url: string };
-  coach?: { name: string; firm: string; url: string; youtube?: string };
+  coach?: { name: string; firm: string; url: string; youtube?: string; videos?: string[] };
   together?: TogetherData;
 }
