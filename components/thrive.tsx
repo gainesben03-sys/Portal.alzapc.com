@@ -16,12 +16,13 @@ import { shortName } from "@/lib/recognition";
 import { BADGES, dealQuest, LEN_LABEL, Mission, missionLine, Quest, QuestLen, QuestLog, streakOf, swapMission, Where } from "@/lib/thrivequest";
 import { LIVE } from "@/lib/supabase";
 import { sound, voice } from "./thrivesound";
+import { CHALLENGES, ChallengeDef, challengeById, challengeForRead, GoalDef, GOALS, goalById, planDates, sessionAt, sessionsOf } from "@/lib/thrivegoals";
 
 type Company = { name: string; brand?: string; accent: string; logo: string | null };
 type Data = { company: Company; list: Experience[]; today: string; theme: Theme; featured: { from: string; id: string }[]; extras: ThriveExtras };
 type Route =
   | { v: "home" } | { v: "move" } | { v: "reset" } | { v: "saved" } | { v: "sounds" } | { v: "challenge" } | { v: "money" } | { v: "together" } | { v: "quest" } | { v: "letgo" } | { v: "ripple" }
-  | { v: "need"; need: Need } | { v: "x"; id: string } | { v: "breathe"; pattern?: BreathId; min?: number };
+  | { v: "need"; need: Need } | { v: "x"; id: string } | { v: "breathe"; pattern?: BreathId; min?: number } | { v: "goal"; id: string } | { v: "ch"; id: string };
 
 const store = {
   get<T>(k: string, d: T): T { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : d; } catch { return d; } },
@@ -41,11 +42,13 @@ function parseHash(h: string): Route {
   if (m) return { v: "breathe", pattern: m[1] as BreathId, min: m[2] ? Number(m[2]) : undefined };
   m = /^need-(relax|energy|focus|stressed|move|break)$/.exec(x);
   if (m) return { v: "need", need: m[1] as Need };
+  m = /^(goal|ch)-([a-z0-9-]+)$/.exec(x);
+  if (m) return { v: m[1] as "goal" | "ch", id: m[2] };
   m = /^x-([a-z0-9-]+)$/.exec(x);
   if (m) return { v: "x", id: m[1] };
   return { v: "home" };
 }
-const hashOf = (r: Route) => r.v === "home" ? "" : r.v === "need" ? `need-${r.need}` : r.v === "x" ? `x-${r.id}` : r.v === "breathe" ? (r.pattern ? `breathe-${r.pattern}${r.min ? `-${r.min}` : ""}` : "breathe") : r.v;
+const hashOf = (r: Route) => r.v === "home" ? "" : r.v === "need" ? `need-${r.need}` : r.v === "x" ? `x-${r.id}` : r.v === "goal" || r.v === "ch" ? `${r.v}-${r.id}` : r.v === "breathe" ? (r.pattern ? `breathe-${r.pattern}${r.min ? `-${r.min}` : ""}` : "breathe") : r.v;
 
 // ---------------- scenes: original, drawn in CSS and SVG ----------------
 
@@ -181,8 +184,11 @@ export function ThriveView({ token }: { token: string }) {
       {r.v === "letgo" && <LetGo onClose={() => (history.length > 1 ? history.back() : go({ v: "reset" }))} />}
       {r.v === "ripple" && <Ripple onClose={() => (history.length > 1 ? history.back() : go({ v: "reset" }))} />}
       {r.v === "need" && <NeedPage c={ctx} need={r.need} />}
-      {r.v === "x" && (byId(r.id) ? <Detail c={ctx} e={byId(r.id)!} /> : <div className="tv-empty">That one isn&apos;t available anymore. <button className="tv-link" onClick={() => go({ v: "home" })}>Back to Thrive</button></div>)}
+      {r.v === "x" && challengeForRead(r.id) && <ChPage c={ctx} id={challengeForRead(r.id)!.id} />}
+      {r.v === "x" && !challengeForRead(r.id) && (byId(r.id) ? <Detail c={ctx} e={byId(r.id)!} /> : <div className="tv-empty">That one isn&apos;t available anymore. <button className="tv-link" onClick={() => go({ v: "home" })}>Back to Thrive</button></div>)}
       {r.v === "saved" && <Saved c={ctx} />}
+      {r.v === "goal" && <GoalPage key={r.id} c={ctx} id={r.id} />}
+      {r.v === "ch" && <ChPage key={r.id} c={ctx} id={r.id} />}
       {r.v === "sounds" && <Sounds />}
       {r.v === "challenge" && <ChallengePage c={ctx} />}
       {r.v === "breathe" && <Breathe key={`${r.pattern}-${r.min}`} initial={r.pattern} initialMin={r.min} onDone={() => r.pattern && ping("complete", byPattern(data.list, r.pattern))} onClose={() => history.length > 1 ? history.back() : go({ v: "reset" })} />}
@@ -209,7 +215,7 @@ function Shell({ company, route, go, children }: { company?: Company; route?: Ro
     { r: { v: "money" }, label: PILLAR.money.short, full: PILLAR.money.name },
     { r: { v: "together" }, label: PILLAR.together.short, full: PILLAR.together.name },
   ];
-  const on = (t: Route) => route?.v === t.v || (t.v === "reset" && (route?.v === "move" || route?.v === "breathe" || route?.v === "sounds" || route?.v === "quest" || route?.v === "letgo" || route?.v === "ripple")) || (t.v === "home" && (route?.v === "need" || route?.v === "challenge" || route?.v === "saved"));
+  const on = (t: Route) => route?.v === t.v || (t.v === "reset" && (route?.v === "move" || route?.v === "breathe" || route?.v === "sounds" || route?.v === "quest" || route?.v === "letgo" || route?.v === "ripple" || route?.v === "goal" || route?.v === "ch")) || (t.v === "home" && (route?.v === "need" || route?.v === "challenge" || route?.v === "saved"));
   return (
     <div className="tv" style={company ? { ["--th-co" as string]: company.accent } : undefined}>
       <header className="tv-top">
@@ -235,7 +241,7 @@ function Shell({ company, route, go, children }: { company?: Company; route?: Ro
 function Card({ e, c, wide }: { e: Experience; c: Ctx; wide?: boolean }) {
   return (
     <article className={`tv-card ${wide ? "wide" : ""}`}>
-      <button className="tv-card-hit" onClick={() => c.go({ v: "x", id: e.id })} aria-label={`${e.title}, ${mins(e.minutes)}`}>
+      <button className="tv-card-hit" onClick={() => { const ch = e.read ? challengeForRead(e.id) : undefined; c.go(ch ? { v: "ch", id: ch.id } : { v: "x", id: e.id }); }} aria-label={`${e.title}, ${mins(e.minutes)}`}>
         <Scene look={e.look} className="tv-card-art"><span className="tv-pill">{mins(e.minutes)}</span></Scene>
         <span className="tv-card-body">
           <span className="tv-card-k">{CAT_LABEL[e.cat]}</span>
@@ -292,6 +298,8 @@ function Home({ c }: { c: Ctx }) {
         <h1>Small things that make life better.</h1>
         <p>Your space to move, recharge and take care of yourself. Find a few minutes for you, whenever you need them.</p>
       </section>
+
+      <GoalsBlock c={c} home />
 
       {pick && (
         <section className="tv-feature" aria-label="Your Daily Reset">
@@ -401,6 +409,7 @@ function Mind({ c, side }: { c: Ctx; side: "reset" | "move" }) {
             <Scene look="dawn" className="tv-quest-cta-art"><span className="tv-cards big" aria-hidden="true"><i /><i /><i /></span></Scene>
             <span className="tv-quest-cta-in"><span className="tv-eyebrow dark">New · Move Quest</span><b>Get up. Go somewhere.</b><span>Pick 5, 15 or 30 minutes. Thrive deals you a quest: stairs, fresh air, a color hunt, a thank-you.</span><span className="tv-btn">Deal my quest</span></span>
           </button>
+          <GoalsBlock c={c} />
           {co.wellhub && <WellhubCard co={co} ping={c.ping} />}
         </>
       )}
@@ -1624,5 +1633,293 @@ function Debt() {
         )}
       </div>
     </div>
+  );
+}
+
+// ================= Big Goals & Challenges (Move) =================
+// Everything is on this device. Compact rows on Move; a full page per goal or challenge.
+
+type GoalState = { id: string; start: string; days: number[]; time: string; done: number[]; finished?: boolean };
+type ChState = { start: string; log: Record<string, number>; note?: string; finished?: boolean };
+const GOALS_EVT = "thrive-goals";
+function useGoals(c: Ctx) {
+  const [, bump] = useState(0);
+  useEffect(() => { const f = () => bump((n) => n + 1); addEventListener(GOALS_EVT, f); return () => removeEventListener(GOALS_EVT, f); }, []);
+  const goal = store.get<GoalState | null>(c.k("goal"), null);
+  const chs = store.get<Record<string, ChState>>(c.k("ch"), {});
+  const save = (key: string, v: unknown) => { store.set(c.k(key), v); dispatchEvent(new Event(GOALS_EVT)); };
+  return {
+    goal, chs,
+    setGoal: (g: GoalState | null) => save("goal", g),
+    setCh: (id: string, s: ChState | null) => { const n = { ...chs }; if (s) n[id] = s; else delete n[id]; save("ch", n); },
+  };
+}
+const chDayCount = (def: ChallengeDef, s: ChState) => Object.values(s.log).filter((n) => n >= def.units).length;
+const prettyDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+const DAY_L = ["M", "T", "W", "Th", "F", "Sa", "Su"];
+const fmtTime = (t: string) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
+const icsHref = (q: Record<string, string>) => `/api/thrive/ics?${new URLSearchParams({ ...q, p: location.pathname }).toString()}`;
+
+/** The compact block on Move (and on Home when something is running). */
+function GoalsBlock({ c, home }: { c: Ctx; home?: boolean }) {
+  const { goal, chs } = useGoals(c);
+  const active = Object.entries(chs).filter(([id, s]) => !s.finished && challengeById(id));
+  const g = goal && !goal.finished ? goalById(goal.id) : undefined;
+  if (home && !g && !active.length) return null;
+  return (
+    <section className="tv-goals" aria-label="Goals and challenges">
+      {(g || active.length > 0) && (
+        <div className="tv-goal-now">
+          {home && <h2 className="tv-goals-h">Your goals today</h2>}
+          {g && goal && <GoalMini c={c} g={g} s={goal} />}
+          {active.map(([id, s]) => <ChMini key={id} c={c} def={challengeById(id)!} s={s} />)}
+        </div>
+      )}
+      {!home && (
+        <>
+          <div className="tv-goals-row">
+            <div className="tv-goals-h2"><h2>Set a big goal</h2><span>A plan, check-ins and calendar reminders</span></div>
+            <div className="tv-gstrip">
+              {GOALS.map((x) => (
+                <button key={x.id} className="tv-gcard" style={{ background: `linear-gradient(140deg, ${x.grad[0]}, ${x.grad[1]})` }} onClick={() => c.go({ v: "goal", id: x.id })}>
+                  <b>{x.card}</b><span>{x.sub}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="tv-goals-row">
+            <div className="tv-goals-h2"><h2>Everyday challenges</h2><span>Small, real-life, start today</span></div>
+            <div className="tv-cstrip">
+              {CHALLENGES.filter((x) => x.kind === "everyday").map((x) => (
+                <button key={x.id} className={`tv-cchip ${chs[x.id] && !chs[x.id].finished ? "on" : ""}`} onClick={() => c.go({ v: "ch", id: x.id })}>
+                  <span className="tv-cchip-i" aria-hidden="true">{x.icon}</span><span>{x.title}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function GoalMini({ c, g, s }: { c: Ctx; g: GoalDef; s: GoalState }) {
+  const total = sessionsOf(g);
+  const next = [...Array(total).keys()].find((i) => !s.done.includes(i)) ?? total - 1;
+  const dates = planDates(g, s.start, s.days);
+  return (
+    <div className="tv-gm">
+      <button className="tv-gm-hit" onClick={() => c.go({ v: "goal", id: g.id })}>
+        <span className="tv-gm-i" style={{ background: `linear-gradient(140deg, ${g.grad[0]}, ${g.grad[1]})` }} aria-hidden="true">{Math.round((s.done.length / total) * 100)}%</span>
+        <span className="tv-gm-t"><b>{g.card}</b><span>Session {next + 1} of {total} · {dates[next] ? prettyDate(dates[next]) : ""}</span><span className="tv-gm-s">{sessionAt(g, next).text}</span></span>
+      </button>
+      <GoalDoneBtn c={c} g={g} s={s} i={next} />
+    </div>
+  );
+}
+function GoalDoneBtn({ c, g, s, i, big }: { c: Ctx; g: GoalDef; s: GoalState; i: number; big?: boolean }) {
+  const { setGoal } = useGoals(c);
+  const total = sessionsOf(g);
+  const done = s.done.includes(i);
+  return (
+    <button className={`tv-gm-btn ${done ? "done" : ""} ${big ? "big" : ""}`} aria-pressed={done} onClick={() => {
+      const d = done ? s.done.filter((x) => x !== i) : [...s.done, i];
+      const finished = d.length >= total;
+      if (!done) { sound.unlock(); if (finished) { sound.cheer(); c.ping("complete", `goal-${g.id}`); } else sound.chime(); }
+      setGoal({ ...s, done: d, finished });
+    }}>{done ? <>{I.check}<span>Done</span></> : big ? "Mark today's session done" : "Done"}</button>
+  );
+}
+
+function ChMini({ c, def, s }: { c: Ctx; def: ChallengeDef; s: ChState }) {
+  const today = localToday();
+  const n = s.log[today] ?? 0;
+  const { setCh } = useGoals(c);
+  const daysDone = chDayCount(def, s);
+  const tap = () => {
+    const v = Math.min(def.units, n + 1);
+    const log = { ...s.log, [today]: v };
+    const finished = Object.values(log).filter((x) => x >= def.units).length >= def.days;
+    sound.unlock(); if (finished) { sound.cheer(); c.ping("complete", `ch-${def.id}`); } else sound.chime();
+    setCh(def.id, { ...s, log, finished });
+  };
+  return (
+    <div className="tv-gm">
+      <button className="tv-gm-hit" onClick={() => c.go({ v: "ch", id: def.id })}>
+        <span className="tv-gm-i ch" aria-hidden="true">{def.icon}</span>
+        <span className="tv-gm-t"><b>{def.title}</b><span>Day {Math.min(def.days, daysDone + (n >= def.units ? 0 : 1))} of {def.days}{def.units > 1 ? ` · today ${n} of ${def.units}` : ""}</span></span>
+      </button>
+      {def.timer ? <button className="tv-gm-btn" onClick={() => c.go({ v: "ch", id: def.id })}>{n >= def.units ? <>{I.check}<span>Done</span></> : "Go"}</button>
+        : <button className={`tv-gm-btn ${n >= def.units ? "done" : ""}`} disabled={n >= def.units} onClick={tap}>{n >= def.units ? <>{I.check}<span>Done</span></> : def.units > 1 ? "+1" : "Done"}</button>}
+    </div>
+  );
+}
+
+function GoalPage({ c, id }: { c: Ctx; id: string }) {
+  const g = goalById(id);
+  const { goal, setGoal } = useGoals(c);
+  const mine = goal?.id === id ? goal : null;
+  const [days, setDays] = useState<number[]>(g?.days ?? []);
+  const [time, setTime] = useState(g?.time ?? "07:00");
+  const [start, setStart] = useState(localToday());
+  const [swap, setSwap] = useState(false);
+  const [stop, setStop] = useState(false);
+  if (!g) return <div className="tv-empty">That goal isn&apos;t here anymore. <button className="tv-link" onClick={() => c.go({ v: "move" })}>Back to Move</button></div>;
+  const daily = g.perWeek === 7;
+  const s = mine;
+  const total = sessionsOf(g);
+  const dates = planDates(g, s?.start ?? start, s?.days ?? days);
+  const next = s ? ([...Array(total).keys()].find((i) => !s.done.includes(i)) ?? total - 1) : 0;
+  const curWeek = s ? sessionAt(g, next).week : -1;
+  const per = g.total ? 7 : g.perWeek;
+  const weeks = Array.from({ length: Math.ceil(total / per) }, (_, w) => Array.from({ length: per }, (_, k) => w * per + k).filter((i) => i < total));
+  const begin = () => { sound.unlock(); setGoal({ id: g.id, start, days: daily ? [0, 1, 2, 3, 4, 5, 6] : days, time, done: [] }); c.ping("start", `goal-${g.id}`); setSwap(false); };
+  const other = goal && goal.id !== id && !goal.finished ? goalById(goal.id) : undefined;
+  return (
+    <>
+      <div className="tv-ghero" style={{ background: `linear-gradient(140deg, ${g.grad[0]}, ${g.grad[1]})` }}>
+        <span className="tv-eyebrow">Big goal · {g.total ? `${g.total} days` : `${g.weeks} weeks`}{daily ? "" : ` · ${g.perWeek} days a week`}</span>
+        <h1>{g.title}</h1>
+        <p>{g.intro}</p>
+        {s && <div className="tv-gprog" aria-label={`${s.done.length} of ${total} done`}><i style={{ width: `${(s.done.length / total) * 100}%` }} /></div>}
+      </div>
+      <div className="tv-detail tv-gbody">
+        {s?.finished && <div className="tv-gwin"><Confetti /><b>You did it.</b><span>{g.finish}. That&apos;s a real thing you did.</span></div>}
+        {s && !s.finished && (
+          <div className="tv-gcard-box">
+            <span className="tv-eyebrow dark">Next · session {next + 1} of {total}{dates[next] ? ` · ${prettyDate(dates[next])}` : ""}</span>
+            <p className="tv-gnext">{sessionAt(g, next).text}</p>
+            <GoalDoneBtn c={c} g={g} s={s} i={next} big />
+            <a className="tv-glink" href={icsHref({ g: g.id, start: s.start, days: s.days.join(","), t: s.time, from: String(next) })}>Add reminders to my calendar</a>
+          </div>
+        )}
+        {!s && (
+          <div className="tv-gcard-box">
+            {other && !swap ? (
+              <><p className="tv-small">You&apos;re working on <b>{other.card}</b>. One big goal at a time keeps it doable.</p><button className="tv-btn" onClick={() => setSwap(true)}>Switch to this goal</button></>
+            ) : (
+              <>
+                {!daily && (
+                  <><span className="tv-glabel">Your days ({g.perWeek} a week)</span>
+                  <div className="tv-gdays">{DAY_L.map((d, i) => <button key={d} className={days.includes(i) ? "on" : ""} aria-pressed={days.includes(i)} onClick={() => setDays(days.includes(i) ? days.filter((x) => x !== i) : [...days, i].sort())}>{d}</button>)}</div></>
+                )}
+                <div className="tv-grow2">
+                  <label><span className="tv-glabel">Reminder time</span><input type="time" value={time} onChange={(e) => setTime(e.target.value || g.time)} /></label>
+                  <label><span className="tv-glabel">Start</span><input type="date" value={start} min={localToday()} onChange={(e) => setStart(e.target.value || localToday())} /></label>
+                </div>
+                <p className="tv-small">{days.length || daily ? <>Finish line: <b>{prettyDate(planDates(g, start, daily ? [0, 1, 2, 3, 4, 5, 6] : days).slice(-1)[0])}</b></> : "Pick at least one day."}</p>
+                <button className="tv-btn big" disabled={!daily && !days.length} onClick={begin}>Start this goal</button>
+                {other && <p className="tv-small">This replaces {other.card}.</p>}
+              </>
+            )}
+          </div>
+        )}
+        <details className="tv-gplan" open={!s}>
+          <summary><b>The plan</b><span>{total} sessions</span></summary>
+          {weeks.map((list, w) => (
+            <details key={w} className="tv-gweek" open={s ? w === curWeek : w === 0}>
+              <summary>{g.total ? `Days ${w * 7 + 1}–${Math.min(total, w * 7 + 7)}` : `Week ${w + 1}`}{s ? <span>{list.filter((i) => s.done.includes(i)).length} of {list.length}</span> : null}</summary>
+              {(g.total ? [list[0]] : list).map((i) => (
+                <div key={i} className="tv-gsess">
+                  {s ? <GoalDoneBtn c={c} g={g} s={s} i={i} /> : <span className="tv-gdot" />}
+                  <span><b>{dates[i] ? prettyDate(dates[i]) : `Session ${i + 1}`}{g.total ? " and each day this week" : ""}</b>{sessionAt(g, i).text}</span>
+                </div>
+              ))}
+            </details>
+          ))}
+        </details>
+        <div className="tv-gres">
+          <h2 className="tv-h2">Best free help</h2>
+          {g.res.map((r) => <a key={r.url + r.name} href={r.url} target="_blank" rel="noreferrer"><b>{r.name}</b><span>{r.note}</span></a>)}
+        </div>
+        {s && <p className="tv-small">{stop ? <>Stop this goal? Your progress clears from this phone. <button className="tv-link" onClick={() => { setGoal(null); setStop(false); }}>Yes, stop</button> · <button className="tv-link" onClick={() => setStop(false)}>Keep going</button></> : <button className="tv-link" onClick={() => setStop(true)}>{s.finished ? "Clear this goal" : "Stop this goal"}</button>}</p>}
+        <p className="tv-note">{NOTE}</p>
+      </div>
+    </>
+  );
+}
+
+function ChPage({ c, id }: { c: Ctx; id: string }) {
+  const def = challengeById(id);
+  const { chs, setCh } = useGoals(c);
+  const s = chs[id];
+  const today = localToday();
+  const [timer, setTimer] = useState<number | null>(null);
+  const finishRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (timer === null) return;
+    if (timer <= 0) { setTimer(null); finishRef.current(); return; }
+    const t = setTimeout(() => setTimer((x) => (x === null ? null : x - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [timer]);
+  if (!def) return <div className="tv-empty">That challenge isn&apos;t here anymore. <button className="tv-link" onClick={() => c.go({ v: "move" })}>Back to Move</button></div>;
+  const read = def.fromRead ? c.byId(def.fromRead) : undefined;
+  const n = s?.log[today] ?? 0;
+  const daysDone = s ? chDayCount(def, s) : 0;
+  const dayIdx = Math.min(def.days - 1, daysDone - (n >= def.units ? 1 : 0));
+  const set = (v: number) => {
+    if (!s) return;
+    const log = { ...s.log, [today]: Math.max(0, Math.min(def.units, v)) };
+    const finished = Object.values(log).filter((x) => x >= def.units).length >= def.days;
+    if (v > n) { sound.unlock(); if (finished && !s.finished) { sound.cheer(); c.ping("complete", `ch-${def.id}`); } else sound.chime(); }
+    setCh(def.id, { ...s, log, finished });
+  };
+  const begin = () => { sound.unlock(); setCh(def.id, { start: today, log: {} }); c.ping("start", `ch-${def.id}`); };
+  finishRef.current = () => set(def.units);
+  const days = Array.from({ length: def.days }, (_, i) => i);
+  return (
+    <>
+      <div className="tv-ghero ch">
+        <span className="tv-eyebrow">Challenge · {def.days} {def.id === "carry" ? "trips" : "days"}</span>
+        <h1><span aria-hidden="true">{def.icon}</span> {def.title}</h1>
+        <p>{def.line}</p>
+      </div>
+      <div className="tv-detail tv-gbody">
+        {!s ? (
+          <div className="tv-gcard-box">
+            {def.today && <p className="tv-gnext">{def.today(0)}</p>}
+            <button className="tv-btn big" onClick={begin}>Start today</button>
+            <p className="tv-small">Only you see your progress. It stays on this phone.</p>
+          </div>
+        ) : (
+          <>
+            {s.finished && <div className="tv-gwin"><Confetti /><b>Challenge done.</b><span>{def.days} out of {def.days}. Pick another, or keep it going on your own.</span></div>}
+            <div className="tv-gcard-box">
+              <div className="tv-ch-top"><b>Today</b><span>{def.units > 1 ? `${n} of ${def.units}` : n >= def.units ? "Done" : "Not yet"}</span></div>
+              {def.today && <p className="tv-gnext">{def.today(Math.max(0, dayIdx))}</p>}
+              {def.note && <input className="tv-ch-note" value={s.note ?? ""} placeholder={def.note} onChange={(e) => setCh(def.id, { ...s, note: e.target.value.slice(0, 80) })} aria-label="Your tiny habit" />}
+              {def.unit === "glass" ? (
+                <div className="tv-glasses">{Array.from({ length: def.units }, (_, i) => (
+                  <button key={i} aria-label={`Glass ${i + 1}`} aria-pressed={i < n} className={i < n ? "on" : ""} onClick={() => set(i < n ? i : i + 1)}>
+                    <svg viewBox="0 0 40 50" width="100%" height="52" aria-hidden="true"><path d="M8 4h24l-3 42H11z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" />{i < n && <path d="M10.2 16h19.6l-2.3 28H12.5z" fill="#57a7b8" />}</svg>
+                  </button>
+                ))}</div>
+              ) : def.timer && n < def.units ? (
+                <button className="tv-btn big" onClick={() => { sound.unlock(); setTimer(timer === null ? def.timer!(Math.max(0, dayIdx)) : null); }}>{timer !== null ? `${timer} sec · tap to stop` : `Start the ${def.timer(Math.max(0, dayIdx))}-second timer`}</button>
+              ) : (
+                <div className="tv-ch-units">{(def.unitLabels ?? ["Done"]).map((l, i) => (
+                  <button key={l} className={i < n ? "on" : ""} aria-pressed={i < n} onClick={() => set(i < n ? i : i + 1)}>{i < n ? I.check : null}<span>{l}</span></button>
+                ))}</div>
+              )}
+              {def.timer && n < def.units && <button className="tv-link" onClick={() => set(def.units)}>I did it without the timer</button>}
+            </div>
+            <div className="tv-gcard-box">
+              <div className="tv-ch-top"><b>Your progress</b><span>{daysDone} of {def.days}</span></div>
+              <div className="tv-ch-days">{days.map((i) => <span key={i} className={i < daysDone ? "on" : i === daysDone && !s.finished ? "now" : ""}>{i < daysDone ? I.check : i + 1}</span>)}</div>
+            </div>
+          </>
+        )}
+        {def.remind && def.remind.length > 0 && (
+          <div className="tv-gcard-box">
+            <b>Remind me</b>
+            <div className="tv-ch-rem">{def.remind.map((r, i) => <a key={r.label} className="tv-btn ghost" href={icsHref({ c: def.id, start: s?.start ?? today, r: String(i) })}>{r.label}</a>)}</div>
+            <p className="tv-small">Adds reminders to your phone&apos;s calendar for the {def.days} days.</p>
+          </div>
+        )}
+        {read?.read && <details className="tv-transcript"><summary>Why it helps</summary>{read.read.map((p, i) => <p key={i}>{p}</p>)}</details>}
+        {s && <p className="tv-small"><button className="tv-link" onClick={() => setCh(def.id, null)}>{s.finished ? "Clear this challenge" : "Stop this challenge"}</button></p>}
+        {!s?.finished && <div className="tv-goals-row"><div className="tv-goals-h2"><h2>More challenges</h2></div><div className="tv-cstrip">{CHALLENGES.filter((x) => x.id !== def.id && x.kind === def.kind).map((x) => <button key={x.id} className="tv-cchip" onClick={() => c.go({ v: "ch", id: x.id })}><span className="tv-cchip-i" aria-hidden="true">{x.icon}</span><span>{x.title}</span></button>)}</div></div>}
+      </div>
+    </>
   );
 }
