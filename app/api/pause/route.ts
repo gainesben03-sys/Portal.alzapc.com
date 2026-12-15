@@ -27,9 +27,16 @@ export async function POST(req: Request) {
   }
   if (b.action === "save") {
     const list = cleanRituals(b.rituals);
-    const partner = cleanPartner(b.partner);
+    const partner = b.partner === undefined ? (await readPause(db)).partner : cleanPartner(b.partner);
     const ok = await writePause(db, list, partner);
     return NextResponse.json(ok ? { ok: true, rituals: list, partner } : { ok: false, reason: "save_failed" });
+  }
+  if (b.action === "partner") {
+    // the financial coach, edited in Console > Thrive; the months stay as they are
+    const cur = await readPause(db);
+    const partner = cleanPartner(b.partner);
+    const ok = await writePause(db, cur.rituals, partner);
+    return NextResponse.json(ok ? { ok: true, partner } : { ok: false, reason: "save_failed" });
   }
   return NextResponse.json({ ok: false, reason: "bad_action" }, { status: 400 });
 }

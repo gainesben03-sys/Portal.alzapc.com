@@ -9,6 +9,7 @@ import {
 } from "@/lib/thrive";
 import { useStore } from "@/lib/store";
 import { authHeader, LIVE } from "@/lib/supabase";
+import { cleanPartner, cleanVideos, DEFAULT_PARTNER, PausePartner } from "@/lib/pause";
 
 type Stat = { clientId: string; month: string; visit: number; start: number; complete: number; top: { item: string; n: number }[] };
 type Co = { id: string; name: string; on: boolean; email: boolean; url: string };
@@ -31,7 +32,8 @@ export default function ConsoleThrive() {
   const [cos, setCos] = useState<Co[]>([]);
   const [stats, setStats] = useState<Stat[]>([]);
   const [statsReady, setStatsReady] = useState(true);
-  const [tab, setTab] = useState<"library" | "schedule" | "companies">("library");
+  const [tab, setTab] = useState<"library" | "schedule" | "coach" | "companies">("library");
+  useEffect(() => { if (location.hash === "#coach") setTab("coach"); }, []);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
@@ -94,17 +96,17 @@ export default function ConsoleThrive() {
         <div className="row" style={{ alignItems: "center", flexWrap: "wrap", gap: 10 }}>
           <h1 className="grow" style={{ margin: 0 }}>Alza Thrive</h1>
           <a className="btn ghost sm" href="/thrive/demo" target="_blank" rel="noreferrer">Preview as an employee</a>
-          <button className="btn primary sm" onClick={save} disabled={!dirty || busy}>{busy ? "Saving…" : dirty ? "Save" : "Saved"}</button>
+          {tab !== "coach" && <button className="btn primary sm" onClick={save} disabled={!dirty || busy}>{busy ? "Saving…" : dirty ? "Save" : "Saved"}</button>}
         </div>
         <p className="small muted" style={{ marginTop: 6 }}>Move + Reset for employees: guided sessions, breathing, stretches, walks and calm sounds. Turn it on per company under Features. Employees open their company&apos;s link, no sign-in. Their favorites and history stay on their own device. Companies only ever see totals.</p>
 
         <div className="seg tva-seg" style={{ margin: "10px 0 14px" }} role="tablist">
-          {([["library", "Library"], ["schedule", "Voice, Daily Reset & themes"], ["companies", "Companies & counts"]] as const).map(([k, l]) => (
+          {([["library", "Library"], ["schedule", "Voice, Daily Reset & themes"], ["coach", "Thrive Financially"], ["companies", "Companies & counts"]] as const).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
 
-        {!set ? <div className="card section small muted">Loading…</div> : tab === "library" ? (
+        {tab === "coach" ? <CoachCard toast={toast.show} /> : !set ? <div className="card section small muted">Loading…</div> : tab === "library" ? (
           <div className="tva-lib">
             <div className="card section">
               <div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
@@ -354,6 +356,69 @@ function VoiceCard({ voiceId, onChange, dirty }: { voiceId?: string; onChange: (
         <a className="linklike small" href="/api/thrive/voice?check=test" target="_blank" rel="noreferrer">Run the voice test</a>
         {msg && <span className="small muted">{msg}</span>}
       </div>
+    </div>
+  );
+}
+
+/** The financial coach for Thrive Financially (and The Pause): booking link, YouTube, Tips videos. One for every company. */
+const PAUSE_DEMO_KEY = "alza-demo-pause-v1";
+function CoachCard({ toast }: { toast: (s: string) => void }) {
+  const [partner, setPartner] = useState<PausePartner | null>(null);
+  const [vidText, setVidText] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!LIVE) {
+      let p = DEFAULT_PARTNER;
+      try { const d = JSON.parse(localStorage.getItem(PAUSE_DEMO_KEY) ?? "null"); if (d?.partner) p = cleanPartner(d.partner); } catch {}
+      setPartner(p);
+      return;
+    }
+    (async () => {
+      try {
+        const r = await fetch("/api/pause", { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeader()) }, body: JSON.stringify({ action: "list" }) });
+        const j = (await r.json()) as { ok: boolean; partner?: PausePartner };
+        setPartner(j.ok && j.partner ? j.partner : DEFAULT_PARTNER);
+      } catch { setPartner(DEFAULT_PARTNER); }
+    })();
+  }, []);
+  if (!partner) return <div className="card section small muted">Loading…</div>;
+  const edit = (p: Partial<PausePartner>) => { setPartner({ ...partner, ...p }); setDirty(true); };
+  const save = async () => {
+    setBusy(true);
+    if (!LIVE) {
+      try { const d = JSON.parse(localStorage.getItem(PAUSE_DEMO_KEY) ?? "null") ?? {}; localStorage.setItem(PAUSE_DEMO_KEY, JSON.stringify({ ...d, partner })); } catch {}
+      setVidText(null); setDirty(false); toast("Saved");
+    } else {
+      try {
+        const r = await fetch("/api/pause", { method: "POST", headers: { "Content-Type": "application/json", ...(await authHeader()) }, body: JSON.stringify({ action: "partner", partner }) });
+        const j = (await r.json()) as { ok: boolean; partner?: PausePartner };
+        if (j.ok && j.partner) { setPartner(j.partner); setVidText(null); setDirty(false); toast("Saved. It's live in every company's Thrive."); } else toast("Didn't save. Try again.");
+      } catch { toast("Didn't save. Try again."); }
+    }
+    setBusy(false);
+  };
+  const n = (partner.videos ?? []).length;
+  const who = partner.name || "the coach";
+  return (
+    <div className="card section">
+      <div className="row" style={{ alignItems: "center", gap: 10 }}>
+        <h2 className="grow" style={{ margin: 0 }}>Financial coach</h2>
+        <a className="btn ghost sm" href="/thrive/demo#money" target="_blank" rel="noreferrer">Preview</a>
+        <button className="btn primary sm" onClick={save} disabled={!dirty || busy}>{busy ? "Saving…" : dirty ? "Save" : "Saved"}</button>
+      </div>
+      <p className="small muted" style={{ margin: "4px 0 10px" }}>Shows under Thrive Financially for every company with Thrive on (and in The Pause). Employees book directly, so no one at the company sees who booked. Until there&apos;s a booking link, it says booking opens soon.</p>
+      <div className="two">
+        <label className="f">Name<input className="f" value={partner.name} onChange={(e) => edit({ name: e.target.value })} /></label>
+        <label className="f">Firm<input className="f" value={partner.firm} onChange={(e) => edit({ firm: e.target.value })} /></label>
+      </div>
+      <label className="f">Booking link (https://…)<input className="f" value={partner.url} placeholder="e.g. https://calendly.com/…" onChange={(e) => edit({ url: e.target.value })} /></label>
+      <label className="f">YouTube channel (optional)<input className="f" value={partner.youtube ?? ""} placeholder="https://www.youtube.com/@…" onChange={(e) => edit({ youtube: e.target.value })} /></label>
+      <p className="tiny muted" style={{ margin: "4px 0 10px" }}>Shows as &quot;More from {who} on YouTube&quot;.</p>
+      <label className="f">Tips from {who} <span className="tiny muted">(up to 8 videos, one per line: a YouTube link or the embed code)</span>
+        <textarea className="f" rows={5} value={vidText ?? (partner.videos ?? []).map((id) => `https://youtu.be/${id}`).join("\n")} placeholder={"https://youtu.be/…\n<iframe … src=\"https://www.youtube.com/embed/…\"></iframe>"} onChange={(e) => { setVidText(e.target.value); edit({ videos: cleanVideos(e.target.value) }); }} />
+      </label>
+      <p className="tiny muted" style={{ margin: "4px 0 0" }}>{n ? `${n} video${n === 1 ? "" : "s"} found. They play right inside Thrive, first one first.` : "Shorter is better. Employees tap a video and it plays inside Thrive."}</p>
     </div>
   );
 }

@@ -3,7 +3,7 @@
 // HR writes The Pause once a month here. Every company's link shows it with their name.
 import { useEffect, useMemo, useState } from "react";
 import { AlzaNav, AlzaTopbar, Toast, useGuard, useToast } from "@/components/ui";
-import { blankRitual, cleanPartner, cleanRituals, cleanVideos, DEFAULT_PARTNER, monthSlug, PAUSE_SEED, pauseMonthLabel, PausePartner, PauseRitual, PauseWords, PILLAR_DEFAULT, PILLAR_NAME, PILLARS } from "@/lib/pause";
+import { blankRitual, cleanPartner, cleanRituals, DEFAULT_PARTNER, monthSlug, PAUSE_SEED, pauseMonthLabel, PausePartner, PauseRitual, PauseWords, PILLAR_DEFAULT, PILLAR_NAME, PILLARS } from "@/lib/pause";
 import { useStore } from "@/lib/store";
 import { authHeader, LIVE } from "@/lib/supabase";
 
@@ -38,7 +38,6 @@ export default function ConsolePause() {
   const [busy, setBusy] = useState(false);
   const [showEs, setShowEs] = useState(false);
   const [partner, setPartner] = useState<PausePartner>(DEFAULT_PARTNER);
-  const [vidText, setVidText] = useState<string | null>(null);
 
   useEffect(() => {
     if (!ok) return;
@@ -83,12 +82,12 @@ export default function ConsolePause() {
     if (!list) return;
     setBusy(true);
     if (!LIVE) {
-      try { localStorage.setItem(DEMO_KEY, JSON.stringify({ rituals: list, partner })); } catch {}
+      try { const prev = JSON.parse(localStorage.getItem(DEMO_KEY) ?? "null"); localStorage.setItem(DEMO_KEY, JSON.stringify({ rituals: list, partner: prev?.partner ?? partner })); } catch {}
       setDirty(false);
       toast.show("Saved");
     } else {
-      const r = await api<{ ok: boolean; rituals: PauseRitual[]; partner: PausePartner }>({ action: "save", rituals: list, partner });
-      if (r?.ok) { setList(r.rituals); setPartner(r.partner); setVidText(null); setDirty(false); toast.show("Saved. It's live on every company's link."); } else toast.show("Didn't save. Try again.");
+      const r = await api<{ ok: boolean; rituals: PauseRitual[]; partner: PausePartner }>({ action: "save", rituals: list });
+      if (r?.ok) { setList(r.rituals); setPartner(r.partner); setDirty(false); toast.show("Saved. It's live on every company's link."); } else toast.show("Didn't save. Try again.");
     }
     setBusy(false);
   };
@@ -190,18 +189,7 @@ export default function ConsolePause() {
 
         <div className="card section" style={{ marginTop: 16 }}>
           <h2 style={{ margin: 0 }}>Financial coach</h2>
-          <p className="small muted" style={{ margin: "4px 0 10px" }}>The Financial line in The Pause and Thrive books this person directly. Employees book with them, so no one at the company sees who booked. Until there&apos;s a link, it says booking opens soon.</p>
-          <div className="two">
-            <label className="f">Name<input className="f" value={partner.name} onChange={(e) => { setPartner({ ...partner, name: e.target.value }); setDirty(true); }} /></label>
-            <label className="f">Firm<input className="f" value={partner.firm} onChange={(e) => { setPartner({ ...partner, firm: e.target.value }); setDirty(true); }} /></label>
-          </div>
-          <label className="f">Booking link (https://…)<input className="f" value={partner.url} placeholder="e.g. https://calendly.com/…" onChange={(e) => { setPartner({ ...partner, url: e.target.value }); setDirty(true); }} /></label>
-          <label className="f">YouTube channel or video (optional)<input className="f" value={partner.youtube ?? ""} placeholder="https://www.youtube.com/@…" onChange={(e) => { setPartner({ ...partner, youtube: e.target.value }); setDirty(true); }} /></label>
-          <p className="tiny muted" style={{ margin: "4px 0 10px" }}>Shows as &quot;More on YouTube&quot; under Thrive Financially.</p>
-          <label className="f">Tips from {partner.name || "the coach"} <span className="tiny muted">(up to 8 videos, one per line: a YouTube link or the embed code)</span>
-            <textarea className="f" rows={4} value={vidText ?? (partner.videos ?? []).map((id) => `https://youtu.be/${id}`).join("\n")} placeholder={"https://youtu.be/…\n<iframe … src=\"https://www.youtube.com/embed/…\"></iframe>"} onChange={(e) => { setVidText(e.target.value); setPartner({ ...partner, videos: cleanVideos(e.target.value) }); setDirty(true); }} />
-          </label>
-          <p className="tiny muted" style={{ margin: "4px 0 0" }}>{(partner.videos ?? []).length ? `${(partner.videos ?? []).length} video${(partner.videos ?? []).length === 1 ? "" : "s"} found. They play right inside Thrive, first one first.` : "Shorter is better. Employees tap a video and it plays inside Thrive."}</p>
+          <p className="small muted" style={{ margin: "4px 0 0" }}>{partner.name || "The coach"}&apos;s booking link, YouTube and Tips videos now live in <a href="/console/thrive#coach">Console → Thrive → Thrive Financially</a>. The Pause uses the same settings.</p>
         </div>
 
         <div className="card section" style={{ marginTop: 16 }}>
