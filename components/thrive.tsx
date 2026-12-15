@@ -16,7 +16,7 @@ import { shortName } from "@/lib/recognition";
 import { BADGES, dealQuest, LEN_LABEL, Mission, missionLine, Quest, QuestLen, QuestLog, streakOf, swapMission, Where } from "@/lib/thrivequest";
 import { LIVE } from "@/lib/supabase";
 import { sound, voice } from "./thrivesound";
-import { CHALLENGES, ChallengeDef, challengeById, challengeForRead, GoalDef, GOALS, goalById, planDates, sessionAt, sessionsOf } from "@/lib/thrivegoals";
+import { CHALLENGES, ChallengeDef, challengeById, challengeForRead, challengeGoogle, GoalDef, GOALS, goalById, goalGoogle, planDates, sessionAt, sessionsOf } from "@/lib/thrivegoals";
 
 type Company = { name: string; brand?: string; accent: string; logo: string | null };
 type Data = { company: Company; list: Experience[]; today: string; theme: Theme; featured: { from: string; id: string }[]; extras: ThriveExtras };
@@ -1658,6 +1658,21 @@ const chDayCount = (def: ChallengeDef, s: ChState) => Object.values(s.log).filte
 const prettyDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 const DAY_L = ["M", "T", "W", "Th", "F", "Sa", "Su"];
 const fmtTime = (t: string) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
+/** Apple, Google or Outlook. Apple gets the calendar file (Add All), Google a repeating event, Outlook the file to open. */
+function CalPick({ apple, outlook, google }: { apple: string; outlook: string; google: { label: string; href: string }[] }) {
+  const [g, setG] = useState(false);
+  return (
+    <div className="tv-addcal">
+      <span className="tv-glabel">Add reminders to my calendar</span>
+      <div className="tv-addcal-row">
+        <a className="tv-addcal-b" href={apple}>iPhone / Apple</a>
+        {google.length === 1 ? <a className="tv-addcal-b" href={google[0].href} target="_blank" rel="noreferrer">Google</a> : <button className={`tv-addcal-b ${g ? "on" : ""}`} aria-expanded={g} onClick={() => setG(!g)}>Google</button>}
+        <a className="tv-addcal-b" href={outlook}>Outlook</a>
+      </div>
+      {g && google.length > 1 && <div className="tv-addcal-row sub"><span className="tv-small">Google adds one time per tap:</span>{google.map((x) => <a key={x.href} className="tv-addcal-b" href={x.href} target="_blank" rel="noreferrer">{x.label}</a>)}</div>}
+    </div>
+  );
+}
 const icsHref = (q: Record<string, string>) => `/api/thrive/ics?${new URLSearchParams({ ...q, p: location.pathname }).toString()}`;
 
 /** The compact block on Move (and on Home when something is running). */
@@ -1790,7 +1805,11 @@ function GoalPage({ c, id }: { c: Ctx; id: string }) {
             <span className="tv-eyebrow dark">Next · session {next + 1} of {total}{dates[next] ? ` · ${prettyDate(dates[next])}` : ""}</span>
             <p className="tv-gnext">{sessionAt(g, next).text}</p>
             <GoalDoneBtn c={c} g={g} s={s} i={next} big />
-            <a className="tv-glink" href={icsHref({ g: g.id, start: s.start, days: s.days.join(","), t: s.time, from: String(next) })}>Add reminders to my calendar</a>
+            <CalPick
+              apple={icsHref({ g: g.id, start: s.start, days: s.days.join(","), t: s.time, from: String(next) })}
+              outlook={icsHref({ g: g.id, start: s.start, days: s.days.join(","), t: s.time, from: String(next), dl: "1" })}
+              google={[{ label: "Google", href: goalGoogle(g, s.start, s.days, s.time, `${location.origin}${location.pathname}#goal-${g.id}`, next) }]}
+            />
           </div>
         )}
         {!s && (
@@ -1845,6 +1864,7 @@ function ChPage({ c, id }: { c: Ctx; id: string }) {
   const s = chs[id];
   const today = localToday();
   const [timer, setTimer] = useState<number | null>(null);
+  const [ri, setRi] = useState(0);
   const finishRef = useRef<() => void>(() => {});
   useEffect(() => {
     if (timer === null) return;
@@ -1912,8 +1932,13 @@ function ChPage({ c, id }: { c: Ctx; id: string }) {
         {def.remind && def.remind.length > 0 && (
           <div className="tv-gcard-box">
             <b>Remind me</b>
-            <div className="tv-ch-rem">{def.remind.map((r, i) => <a key={r.label} className="tv-btn ghost" href={icsHref({ c: def.id, start: s?.start ?? today, r: String(i) })}>{r.label}</a>)}</div>
-            <p className="tv-small">Adds reminders to your phone&apos;s calendar for the {def.days} days.</p>
+            {def.remind.length > 1 && <div className="tv-ch-rem">{def.remind.map((r, i) => <button key={r.label} className={`tv-cchip ${ri === i ? "on" : ""}`} aria-pressed={ri === i} onClick={() => setRi(i)}>{r.label}</button>)}</div>}
+            {def.remind.length === 1 && <p className="tv-small" style={{ margin: 0 }}>{def.remind[0].label}</p>}
+            <CalPick
+              apple={icsHref({ c: def.id, start: s?.start ?? today, r: String(ri) })}
+              outlook={icsHref({ c: def.id, start: s?.start ?? today, r: String(ri), dl: "1" })}
+              google={def.remind[ri].times.map((t) => ({ label: fmtTime(t), href: challengeGoogle(def, s?.start ?? today, t, `${location.origin}${location.pathname}#ch-${def.id}`) }))}
+            />
           </div>
         )}
         {read?.read && <details className="tv-transcript"><summary>Why it helps</summary>{read.read.map((p, i) => <p key={i}>{p}</p>)}</details>}

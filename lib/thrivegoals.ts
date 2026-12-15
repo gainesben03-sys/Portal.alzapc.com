@@ -200,3 +200,23 @@ export function challengeIcs(c: ChallengeDef, start: string, times: string[], ur
   }
   return wrap(ev);
 }
+
+// ---------------- Google Calendar: one repeating event by link ----------------
+const BYDAY = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+function googleLink(o: { title: string; details: string; date: string; time: string; mins: number; rrule: string }) {
+  const p = new URLSearchParams({ action: "TEMPLATE", text: o.title, dates: `${stamp(o.date, o.time)}/${stamp(o.date, addMin(o.time, o.mins))}`, details: o.details, recur: `RRULE:${o.rrule}` });
+  return `https://calendar.google.com/calendar/render?${p.toString()}`;
+}
+/** A goal as one repeating Google event: the chosen weekdays, as many times as there are sessions left. */
+export function goalGoogle(g: GoalDef, start: string, days: number[], time: string, url: string, from = 0) {
+  const dates = planDates(g, start, days);
+  const left = dates.length - from;
+  const first = dates[from] ?? dates[0];
+  const daily = days.length >= 7;
+  const rrule = daily ? `FREQ=DAILY;COUNT=${left}` : `FREQ=WEEKLY;BYDAY=${[...days].sort().map((d) => BYDAY[d]).join(",")};COUNT=${left}`;
+  return googleLink({ title: `${g.card} (Thrive)`, details: `${g.intro}\n\nToday's session and your plan: ${url}`, date: first, time, mins: 30, rrule });
+}
+/** A challenge time as one daily Google event for the challenge's length. */
+export function challengeGoogle(c: ChallengeDef, start: string, time: string, url: string) {
+  return googleLink({ title: `${c.title} (Thrive)`, details: `${c.line}\n\nCheck in: ${url}`, date: start, time, mins: 5, rrule: `FREQ=DAILY;COUNT=${c.days}` });
+}

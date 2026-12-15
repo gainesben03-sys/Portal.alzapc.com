@@ -27,5 +27,5 @@ export async function GET(req: Request) {
     body = challengeIcs(c, start, times, back ? `${back}#ch-${c.id}` : undefined);
     name = `thrive-${c.id}`;
   } else return new Response("Not found", { status: 404 });
-  return new Response(body, { headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `inline; filename="${name}.ics"`, "Cache-Control": "no-store" } });
+  return new Response(body, { headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `${q("dl") ? "attachment" : "inline"}; filename="${name}.ics"`, "Cache-Control": "no-store" } });
 }
