@@ -10,7 +10,7 @@ import {
 } from "@/lib/thrive";
 import { DEMO_ACCENT, DEMO_COMPANY } from "@/lib/state";
 import { COACH_NOTE, PILLAR, ThriveCompanySettings, ThriveExtras } from "@/lib/thrive";
-import { DEFAULT_PARTNER, PAUSE_SEED, published } from "@/lib/pause";
+import { cleanPartner, DEFAULT_PARTNER, PausePartner, PAUSE_SEED, published } from "@/lib/pause";
 import { DEMO_CELEBRATE, DEMO_SHOUTS } from "@/lib/shoutdemo";
 import { shortName } from "@/lib/recognition";
 import { BADGES, dealQuest, LEN_LABEL, Mission, missionLine, Quest, QuestLen, QuestLog, streakOf, swapMission, Where } from "@/lib/thrivequest";
@@ -644,11 +644,14 @@ function Together({ c }: { c: Ctx }) {
 
 function demoExtras(): ThriveExtras {
   const today = localToday();
+  // the demo Console (The Pause) saves the coach in this browser; use its videos here too
+  let saved: PausePartner | null = null;
+  try { const d = JSON.parse(localStorage.getItem("alza-demo-pause-v1") ?? "null"); if (d?.partner) saved = cleanPartner(d.partner); } catch {}
   const r = published(PAUSE_SEED, today)[0] ?? PAUSE_SEED[0];
   return {
     co: { wellhub: true, wellhubUrl: "https://wellhub.com", helpPhone: "1-800-555-0142", benefitsUrl: "https://example.com/benefits", retirement: "4% match from day one.", workshops: [{ title: "Money basics: a budget that works", when: "Thursday at noon · 30 minutes", url: "https://example.com" }] },
     pause: r ? { title: r.title, theme: r.theme, url: "/pause/demo" } : undefined,
-    coach: { ...DEFAULT_PARTNER, url: DEFAULT_PARTNER.url || "https://example.com", youtube: DEFAULT_PARTNER.youtube },
+    coach: { ...DEFAULT_PARTNER, url: DEFAULT_PARTNER.url || "https://example.com", youtube: saved?.youtube ?? DEFAULT_PARTNER.youtube, videos: saved?.videos?.length ? saved.videos : DEFAULT_PARTNER.videos },
     together: {
       shoutUrl: "/shout/demo",
       celebrate: DEMO_CELEBRATE.filter((x) => x.days >= -2 && x.days <= 7).map((x) => ({ name: x.name, kind: x.kind, when: x.when, days: x.days, years: x.years })),
