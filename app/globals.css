@@ -4268,7 +4268,7 @@ body:has(.dt-card.top) { padding-top: 150px; }
 .tvp { background: #e9e4da; min-height: 100vh; padding: 20px 16px; }
 .tvp-bar { display: flex; gap: 8px; justify-content: center; margin-bottom: 16px; }
 .tvp-page { width: min(100%, 8.5in); min-height: 11in; margin: 0 auto; background: #fbf8f2; color: #17213b; padding: .7in .6in; display: grid; justify-items: center; align-content: start; gap: 14px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.12); }
-.tvp-mark { font-family: var(--serif, Georgia, serif); letter-spacing: .4em; font-size: 15px; }
+.tvp-mark { font-family: var(--serif, Georgia, serif); font-size: 22px; font-weight: 700; }
 .tvp-page h1 { font-family: var(--serif, Georgia, serif); font-size: 54px; line-height: 1.05; margin: 6px 0 0; color: #17213b; text-transform: none; }
 .tvp-lead { font-size: 20px; max-width: 30ch; margin: 0; }
 .tvp-qr img { width: 3.4in; height: 3.4in; display: block; }
@@ -4456,3 +4456,11 @@ li.cur .tv-mcheck { border-color: #c4583a; color: #c4583a; animation: tv-ping 1.
 .tv-msheet .tv-mtool { padding: 16px; }
 @keyframes tvUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes tvFade { from { opacity: 0; } to { opacity: 1; } }
+
+/* Thrive carries the company's name: "Harborlight Events Thrive", or their logo + Thrive */
+.tv-brand { min-width: 0; gap: 7px; color: inherit; }
+.tv-mark-co { font-family: var(--serif, Georgia, serif); font-weight: 700; font-size: 18px; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tv-mark-th { font-family: var(--serif, Georgia, serif); font-weight: 400; font-style: italic; font-size: 18px; color: #b07a35; white-space: nowrap; }
+:root[data-theme="dark"] .tv-mark-th { color: #e7b884; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tv-mark-th { color: #e7b884; } }
+.tv-mark-logo { height: 26px; width: auto; max-width: 140px; object-fit: contain; display: block; }

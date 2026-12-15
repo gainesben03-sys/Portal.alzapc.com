@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ClientNav, ClientTopbar, Toast, useGuard, useToast } from "@/components/ui";
-import { cleanCompany, PILLAR, ThriveCompanySettings, Workshop } from "@/lib/thrive";
+import { cleanCompany, PILLAR, ThriveCompanySettings, thriveName, Workshop } from "@/lib/thrive";
 import { useStore } from "@/lib/store";
 import { authHeader, LIVE } from "@/lib/supabase";
 
@@ -54,7 +54,7 @@ export default function ThriveOverview() {
   if (!ok || !client) return null;
   if (!cfg?.modules.thrive)
     return (
-      <div><ClientTopbar client={client} /><ClientNav clientId={client.id} /><main className="wrap"><div className="card">Alza Thrive isn&apos;t turned on for {client.name}.</div></main></div>
+      <div><ClientTopbar client={client} /><ClientNav clientId={client.id} /><main className="wrap"><div className="card">Thrive isn&apos;t turned on for {client.name}.</div></main></div>
     );
 
   const set = (p: Partial<ThriveCompanySettings>) => { setDraft({ ...draft, ...p }); setDirty(true); };
@@ -77,7 +77,7 @@ export default function ThriveOverview() {
       <ClientNav clientId={client.id} />
       <main className="wrap wide">
         <div className="row" style={{ alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-          <h1 className="grow" style={{ margin: 0 }}>Alza Thrive</h1>
+          <h1 className="grow" style={{ margin: 0 }}>{thriveName(client.name, draft)}</h1>
           {url && <a className="btn primary sm" href={url} target="_blank" rel="noreferrer">Open Thrive</a>}
         </div>
         <p className="small muted" style={{ marginTop: 6 }}>Everything employees use to feel good at work, in one link with no sign-in. Built on three pillars. What anyone uses stays private to them; you only ever see totals.</p>
@@ -130,6 +130,8 @@ export default function ThriveOverview() {
           </div>
           <p className="tiny muted" style={{ margin: "2px 0 6px" }}>Anything left empty simply doesn&apos;t show.{canEdit ? "" : " Ask HR to change these."}</p>
 
+          <div className="two">{f("Name before \"Thrive\" (optional)", draft.brand, (v) => set({ brand: v }), client.name)}<div className="tiny muted" style={{ alignSelf: "end", paddingBottom: 10 }}>Employees see <b>{thriveName(client.name, draft)}</b>. Use a short name if yours is long, like SRLA.</div></div>
+
           <fieldset className="tvh-fs">
             <legend>{PILLAR.mind.name}</legend>
             <label className="tvh-check"><input type="checkbox" checked={!!draft.wellhub} disabled={!canEdit} onChange={(e) => set({ wellhub: e.target.checked })} /> <span><b>Wellhub</b> · show a Wellhub card with your sign-up link</span></label>
@@ -139,7 +141,7 @@ export default function ThriveOverview() {
 
           <fieldset className="tvh-fs">
             <legend>{PILLAR.money.name}</legend>
-            <label className="tvh-check"><input type="checkbox" checked={draft.coach !== false} disabled={!canEdit} onChange={(e) => set({ coach: e.target.checked ? undefined : false })} /> <span><b>Alza financial coach</b> · free, private 1:1 booking (set up in The Pause)</span></label>
+            <label className="tvh-check"><input type="checkbox" checked={draft.coach !== false} disabled={!canEdit} onChange={(e) => set({ coach: e.target.checked ? undefined : false })} /> <span><b>Financial coach</b> · free, private 1:1 booking, plus short tips videos</span></label>
             <div className="two">{f("Benefits site link", draft.benefitsUrl, (v) => set({ benefitsUrl: v }), "https://…")}{f("Your 401(k) in one line", draft.retirement, (v) => set({ retirement: v }), "4% match from day one.")}</div>
             <div className="tiny muted" style={{ marginTop: 8 }}>Workshops</div>
             {work.map((w, i) => (

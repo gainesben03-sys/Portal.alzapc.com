@@ -825,6 +825,7 @@ export const isQuick = (e: Experience) => e.minutes <= (e.side === "reset" ? 3 :
 export interface Workshop { title: string; when?: string; url?: string }
 /** What each company adds to Thrive. Everything is optional; empty parts don't show. */
 export interface ThriveCompanySettings {
+  brand?: string; // the name before "Thrive" (e.g. SRLA). Blank uses the company name.
   email?: boolean; // the monthly Thrive email (off unless HR turns it on)
   emailDay?: number;
   wellhub?: boolean; // show the Wellhub card
@@ -837,6 +838,10 @@ export interface ThriveCompanySettings {
   coach?: boolean; // Alza's financial coach (on unless turned off)
   workshops?: Workshop[];
 }
+
+/** What employees see: "SRLA Thrive", "Presidio Bay Thrive". The client's brand leads. */
+export function thriveBrand(companyName: string, co?: ThriveCompanySettings | null) { return (co?.brand || companyName || "").trim(); }
+export function thriveName(companyName: string, co?: ThriveCompanySettings | null) { const b = thriveBrand(companyName, co); return b ? `${b} Thrive` : "Thrive"; }
 
 export const PILLAR = {
   mind: { name: "Thrive Mentally & Physically", short: "Mind & Body", line: "Pause, recharge, move.", look: "sea" as Look, color: "#17505d" },
@@ -862,6 +867,7 @@ export function cleanCompany(x: unknown): ThriveCompanySettings {
   const o = (x ?? {}) as Record<string, unknown>;
   const t = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n) || undefined;
   return {
+    brand: t(o.brand, 28),
     email: o.email === true || undefined,
     emailDay: Number(o.emailDay) >= 1 && Number(o.emailDay) <= 28 ? Number(o.emailDay) : undefined,
     wellhub: o.wellhub === true || undefined,

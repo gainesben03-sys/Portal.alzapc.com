@@ -1,7 +1,7 @@
 // Public: Alza Thrive for one company. No sign-in. Only works while the company has Thrive turned on.
 // GET: company, today's library, this month's theme.   POST { event: "visit" | "start" | "complete", item }: counts only.
 import { NextResponse } from "next/server";
-import { libraryFor, themeFor } from "@/lib/thrive";
+import { cleanCompany, libraryFor, themeFor, thriveBrand } from "@/lib/thrive";
 import { clientByThriveToken, extrasFor, logThrive, readThrive, ThriveEvent, withAudio } from "@/lib/thriveserver";
 import { admin, SERVER_LIVE, siteUrl } from "@/lib/server";
 
@@ -19,7 +19,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   const set = await readThrive(db);
   const today = todayLA();
   const [list, extras] = await Promise.all([withAudio(db, libraryFor(set, c.id, today)), extrasFor(db, c, siteUrl(req))]);
-  return json({ ok: true, company: { name: c.name, accent: c.accent, logo: c.logo }, today, list, featured: set.featured, theme: themeFor(set, Number(today.slice(5, 7))), extras });
+  return json({ ok: true, company: { name: c.name, brand: thriveBrand(c.name, cleanCompany(c.cfg.thrive)), accent: c.accent, logo: c.logo }, today, list, featured: set.featured, theme: themeFor(set, Number(today.slice(5, 7))), extras });
 }
 
 export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {

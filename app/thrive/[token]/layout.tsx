@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
+import { nameForToken } from "@/lib/thrivename";
 
-// "Add to Home Screen" opens this company's Thrive, full screen, like an app.
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const { token } = await params;
   const safe = /^[a-z0-9-]{1,80}$/.test(token) ? token : "demo";
+  const name = await nameForToken(safe);
   return {
-    title: "Alza Thrive",
+    title: name,
     manifest: `/thrive/${safe}/manifest.webmanifest`,
-    appleWebApp: { capable: true, title: "Thrive", statusBarStyle: "default" },
+    appleWebApp: { capable: true, title: name.length > 14 ? "Thrive" : name, statusBarStyle: "default" },
     icons: { apple: "/apple-touch-icon.png" },
   };
 }

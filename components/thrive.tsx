@@ -17,7 +17,7 @@ import { BADGES, dealQuest, LEN_LABEL, Mission, missionLine, Quest, QuestLen, Qu
 import { LIVE } from "@/lib/supabase";
 import { sound, voice } from "./thrivesound";
 
-type Company = { name: string; accent: string; logo: string | null };
+type Company = { name: string; brand?: string; accent: string; logo: string | null };
 type Data = { company: Company; list: Experience[]; today: string; theme: Theme; featured: { from: string; id: string }[]; extras: ThriveExtras };
 type Route =
   | { v: "home" } | { v: "move" } | { v: "reset" } | { v: "saved" } | { v: "sounds" } | { v: "challenge" } | { v: "money" } | { v: "together" } | { v: "quest" } | { v: "letgo" } | { v: "ripple" }
@@ -214,8 +214,8 @@ function Shell({ company, route, go, children }: { company?: Company; route?: Ro
     <div className="tv" style={company ? { ["--th-co" as string]: company.accent } : undefined}>
       <header className="tv-top">
         <button className="tv-brand" onClick={() => go?.({ v: "home" })} aria-label="Thrive home">
-          <span className="tv-mark">ALZA THRIVE</span>
-          {company && <span className="tv-co">{company.logo ? <img src={company.logo} alt={company.name} /> : company.name}</span>}
+          {company?.logo ? <img className="tv-mark-logo" src={company.logo} alt={company.name} /> : company ? <span className="tv-mark-co">{company.brand || company.name}</span> : null}
+          <span className="tv-mark-th">Thrive</span>
         </button>
         {go && <button className={`tv-saved-btn ${route?.v === "saved" ? "on" : ""}`} onClick={() => go({ v: "saved" })} aria-label="Saved">{I.heart(route?.v === "saved")}</button>}
         {go && (
@@ -225,7 +225,7 @@ function Shell({ company, route, go, children }: { company?: Company; route?: Ro
         )}
       </header>
       <main className="tv-main">{children}</main>
-      <footer className="tv-foot">Private to you. Your favorites and history stay on this device, and your employer never sees what you use. <span>Alza Thrive</span></footer>
+      <footer className="tv-foot">Private to you. Your favorites and history stay on this device, and your employer never sees what you use.{company ? <span>{company.brand || company.name} Thrive</span> : null}</footer>
     </div>
   );
 }

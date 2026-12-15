@@ -73,22 +73,23 @@ import { esc, frameEmail, type Brand } from "./hires";
 import { readableInk } from "./brand";
 import type { Theme } from "./thrive";
 
-export function thriveNoteEmail(o: { brand: Brand; theme: Theme; url: string; pause?: { title: string }; shout?: { from: string; to: string; message: string } }) {
+export function thriveNoteEmail(o: { name?: string; brand: Brand; theme: Theme; url: string; pause?: { title: string }; shout?: { from: string; to: string; message: string } }) {
   const ink = readableInk(o.brand.accent);
   const P = (t: string, extra = "") => `<p style="margin:0 0 14px 0;font-family:Arial,sans-serif;font-size:15px;line-height:24px;color:#1C1A19;${extra}">${t}</p>`;
   const blk = (k: string, v: string) => `<div style="margin:0 0 14px 0;padding-left:12px;border-left:3px solid ${esc(o.brand.accent)}"><p style="margin:0 0 2px 0;font-family:Arial,sans-serif;font-size:13px;font-weight:bold;color:#1C1A19">${esc(k)}</p><p style="margin:0;font-family:Arial,sans-serif;font-size:15px;line-height:22px;color:#1C1A19">${v}</p></div>`;
-  const btn = `<a href="${esc(o.url)}" style="display:inline-block;margin:6px 0;padding:12px 22px;border-radius:999px;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;text-decoration:none;background:${ink};color:#ffffff">Open Thrive</a>`;
-  const subject = `This month in Thrive: ${o.theme.title}`;
+  const btn = `<a href="${esc(o.url)}" style="display:inline-block;margin:6px 0;padding:12px 22px;border-radius:999px;font-family:Arial,sans-serif;font-size:15px;font-weight:bold;text-decoration:none;background:${ink};color:#ffffff">Open ${esc(o.name || "Thrive")}</a>`;
+  const thrive = o.name || "Thrive";
+  const subject = `This month in ${thrive}: ${o.theme.title}`;
   const shoutLine = o.shout ? `&ldquo;${esc(o.shout.message.length > 160 ? `${o.shout.message.slice(0, 157)}...` : o.shout.message)}&rdquo; ${esc(o.shout.from)} to ${esc(o.shout.to)}` : "";
   const inner = `<p style="margin:30px 0 12px 0;font-family:Georgia,serif;font-size:26px;line-height:32px;color:#1C1A19">${esc(o.theme.title)}</p>`
-    + P(`${esc(o.theme.line)} Here's what's in Thrive this month.`)
+    + P(`${esc(o.theme.line)} Here's what's in ${esc(thrive)} this month.`)
     + (o.pause ? blk("The Pause", esc(o.pause.title)) : "")
     + blk("This month's challenge", `${esc(o.theme.challenge.title)}: ${esc(o.theme.challenge.goal.toLowerCase())}. Optional, and only you see your progress.`)
     + (shoutLine ? blk("From the wall", shoutLine) : "")
     + `<div style="margin:6px 0 10px">${btn}</div>`
     + P("No sign-in. What you use stays private to you.", "font-size:13px;color:#707070")
     + "<!--HERO_END-->";
-  const text = [o.theme.title, "", `${o.theme.line} Here's what's in Thrive this month.`, "", ...(o.pause ? [`The Pause: ${o.pause.title}`] : []), `This month's challenge: ${o.theme.challenge.title}. ${o.theme.challenge.goal}. Optional, and only you see your progress.`, ...(o.shout ? [`From the wall: "${o.shout.message}" ${o.shout.from} to ${o.shout.to}`] : []), "", `Open Thrive: ${o.url}`, "", "No sign-in. What you use stays private to you."].join("\n");
+  const text = [o.theme.title, "", `${o.theme.line} Here's what's in ${thrive} this month.`, "", ...(o.pause ? [`The Pause: ${o.pause.title}`] : []), `This month's challenge: ${o.theme.challenge.title}. ${o.theme.challenge.goal}. Optional, and only you see your progress.`, ...(o.shout ? [`From the wall: "${o.shout.message}" ${o.shout.from} to ${o.shout.to}`] : []), "", `Open ${thrive}: ${o.url}`, "", "No sign-in. What you use stays private to you."].join("\n");
   return { subject, html: frameEmail({ ...o.brand, bar: o.brand.bar ?? o.brand.accent, accent: ink }, inner), text };
 }
 

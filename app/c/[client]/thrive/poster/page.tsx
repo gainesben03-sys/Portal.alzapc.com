@@ -5,14 +5,14 @@ import { useParams } from "next/navigation";
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { useGuard } from "@/components/ui";
-import { PILLAR } from "@/lib/thrive";
+import { cleanCompany, PILLAR, thriveName } from "@/lib/thrive";
 import { useStore } from "@/lib/store";
 import { authHeader, LIVE } from "@/lib/supabase";
 
 export default function ThrivePoster() {
   const { client: clientId } = useParams<{ client: string }>();
   const ok = useGuard("client", clientId);
-  const { getClient } = useStore();
+  const { getClient, config } = useStore();
   const client = getClient(clientId);
   const [qr, setQr] = useState("");
   const [url, setUrl] = useState("");
@@ -33,7 +33,7 @@ export default function ThrivePoster() {
     <div className="tvp">
       <div className="tvp-bar"><button className="btn primary sm" onClick={() => window.print()} disabled={!qr}>Print</button><button className="btn sm" onClick={() => history.back()}>Back</button></div>
       <div className="tvp-page">
-        <div className="tvp-mark">ALZA THRIVE</div>
+        <div className="tvp-mark">{thriveName(client.name, cleanCompany(config[clientId]?.thrive))}</div>
         <h1>A few minutes for you.</h1>
         <p className="tvp-lead">Breathing, short resets, stretches, money help and team shoutouts. Free for everyone at {client.name}.</p>
         <div className="tvp-qr">{qr ? <img src={qr} alt="QR code to open Thrive" /> : null}</div>
