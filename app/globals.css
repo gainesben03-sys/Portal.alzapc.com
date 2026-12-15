@@ -4705,3 +4705,21 @@ li.cur .tv-mcheck { border-color: #c4583a; color: #c4583a; animation: tv-ping 1.
 .tv-runtip .tv-row { margin: 4px 0 0; }
 /* ghost buttons on Thrive's light pages (the dark players keep their own) */
 .tv-gbody .tv-btn.ghost { background: transparent; color: var(--th-ink) !important; box-shadow: inset 0 0 0 1.5px var(--th-line); }
+
+/* Thrive: keep your progress */
+.tv-keep { background: linear-gradient(135deg, color-mix(in srgb, #e7b884 26%, var(--th-card)), var(--th-card)); border: 1px solid var(--th-line); border-radius: 18px; padding: 14px 16px; display: grid; gap: 4px; }
+.tv-keep b { font-size: 15.5px; }
+.tv-keep > span { font-size: 13.5px; color: var(--th-muted); }
+.tv-keep-r { display: flex; gap: 14px; align-items: center; margin-top: 6px; }
+.tv-keep-yes { border: 0; background: #b07a35; color: #fff !important; border-radius: 999px; padding: 0 18px; min-height: 40px; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+.tv-foot-link { display: block; margin: 8px auto 0; background: none; border: 0; color: inherit; font: inherit; font-size: 13px; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 6px; }
+.tv-prog { max-width: 560px; margin: 0 auto; }
+.tv-prog-big { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 18px 6px 6px; }
+.tv-prog-big h1 { font-size: clamp(26px, 6vw, 32px); margin: 0; }
+.tv-prog-big p { margin: 0; color: var(--th-muted); max-width: 40ch; }
+.tv-prog-ok { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, #1f7a4d 14%, var(--th-card)); color: #1f7a4d; font-size: 26px; }
+.tv-prog-ok.mail { background: color-mix(in srgb, #e7b884 30%, var(--th-card)); color: #b07a35; }
+.tv-prog-ok svg { width: 28px; height: 28px; }
+.tv-prog-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--th-line); font-size: 14px; flex-wrap: wrap; }
+.tv-prog-row span:last-child { color: var(--th-muted); }
+.tv-link.danger { color: #c2362b; }

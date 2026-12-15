@@ -23,12 +23,13 @@ type Company = { name: string; brand?: string; accent: string; logo: string | nu
 type Data = { company: Company; list: Experience[]; today: string; theme: Theme; featured: { from: string; id: string }[]; extras: ThriveExtras; runCoach?: RunCoach };
 type Route =
   | { v: "home" } | { v: "move" } | { v: "reset" } | { v: "saved" } | { v: "sounds" } | { v: "challenge" } | { v: "money" } | { v: "together" } | { v: "quest" } | { v: "letgo" } | { v: "ripple" }
-  | { v: "need"; need: Need } | { v: "x"; id: string } | { v: "breathe"; pattern?: BreathId; min?: number } | { v: "goal"; id: string } | { v: "ch"; id: string } | { v: "team"; code: string };
+  | { v: "need"; need: Need } | { v: "x"; id: string } | { v: "breathe"; pattern?: BreathId; min?: number } | { v: "goal"; id: string } | { v: "ch"; id: string } | { v: "team"; code: string } | { v: "progress"; welcome?: boolean };
 
 const store = {
   get<T>(k: string, d: T): T { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : d; } catch { return d; } },
-  set(k: string, v: unknown) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  set(k: string, v: unknown) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (!quiet) dispatchEvent(new CustomEvent("thrive-store", { detail: k })); },
 };
+let quiet = false; // true while writing synced progress back, so it doesn't echo
 
 const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const fmt = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, "0")}`;
@@ -43,6 +44,7 @@ function parseHash(h: string): Route {
   if (m) return { v: "breathe", pattern: m[1] as BreathId, min: m[2] ? Number(m[2]) : undefined };
   m = /^need-(relax|energy|focus|stressed|move|break)$/.exec(x);
   if (m) return { v: "need", need: m[1] as Need };
+  if (x === "progress") return { v: "progress" };
   m = /^team-([A-HJ-NP-Z2-9]{6})$/.exec(x);
   if (m) return { v: "team", code: m[1] };
   m = /^(goal|ch)-([a-z0-9-]+)$/.exec(x);
@@ -51,7 +53,7 @@ function parseHash(h: string): Route {
   if (m) return { v: "x", id: m[1] };
   return { v: "home" };
 }
-const hashOf = (r: Route) => r.v === "home" ? "" : r.v === "need" ? `need-${r.need}` : r.v === "x" ? `x-${r.id}` : r.v === "goal" || r.v === "ch" ? `${r.v}-${r.id}` : r.v === "team" ? `team-${r.code}` : r.v === "breathe" ? (r.pattern ? `breathe-${r.pattern}${r.min ? `-${r.min}` : ""}` : "breathe") : r.v;
+const hashOf = (r: Route) => r.v === "home" ? "" : r.v === "need" ? `need-${r.need}` : r.v === "x" ? `x-${r.id}` : r.v === "goal" || r.v === "ch" ? `${r.v}-${r.id}` : r.v === "team" ? `team-${r.code}` : r.v === "progress" ? "progress" : r.v === "breathe" ? (r.pattern ? `breathe-${r.pattern}${r.min ? `-${r.min}` : ""}` : "breathe") : r.v;
 
 // ---------------- scenes: original, drawn in CSS and SVG ----------------
 
@@ -131,6 +133,10 @@ export function ThriveView({ token }: { token: string }) {
     if (demo) return demoTeam(body);
     try { const r = await fetch(`/api/thrive/${encodeURIComponent(token)}/team`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); return (await r.json()) as TeamRes; } catch { return { ok: false }; }
   }, [demo, token]);
+  const save = useCallback(async (body: Record<string, unknown>): Promise<SaveRes> => {
+    if (demo) return demoSave(body);
+    try { const r = await fetch(`/api/thrive/${encodeURIComponent(token)}/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); return (await r.json()) as SaveRes; } catch { return { ok: false }; }
+  }, [demo, token]);
   const ping = useCallback((event: "visit" | "start" | "complete", item = "home") => {
     if (demo) return;
     fetch(`/api/thrive/${encodeURIComponent(token)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event, item }), keepalive: true }).catch(() => {});
@@ -178,7 +184,7 @@ export function ThriveView({ token }: { token: string }) {
   if (!data) return <Shell><div style={{ minHeight: 500 }} /></Shell>;
 
   const byId = (id: string) => data.list.find((e) => e.id === id);
-  const ctx: Ctx = { data, go, start, favs, toggleFav, recent, byId, k, ping, team };
+  const ctx: Ctx = { data, go, start, favs, toggleFav, recent, byId, k, ping, team, save, demo };
   const r = route;
   return (
     <Shell company={data.company} route={r} go={go}>
@@ -197,6 +203,8 @@ export function ThriveView({ token }: { token: string }) {
       {r.v === "goal" && <GoalPage key={r.id} c={ctx} id={r.id} />}
       {r.v === "ch" && <ChPage key={r.id} c={ctx} id={r.id} />}
       {r.v === "team" && <TeamPage key={r.code} c={ctx} code={r.code} />}
+      {r.v === "progress" && <ProgressPage c={ctx} welcome={!!r.welcome} />}
+      <SyncEngine c={ctx} />
       {r.v === "sounds" && <Sounds />}
       {r.v === "challenge" && <ChallengePage c={ctx} />}
       {r.v === "breathe" && <Breathe key={`${r.pattern}-${r.min}`} initial={r.pattern} initialMin={r.min} onDone={() => r.pattern && ping("complete", byPattern(data.list, r.pattern))} onClose={() => history.length > 1 ? history.back() : go({ v: "reset" })} />}
@@ -215,6 +223,8 @@ type Ctx = {
   data: Data; go: (r: Route) => void; start: (e: Experience) => void; favs: string[]; toggleFav: (id: string) => void; recent: string[];
   byId: (id: string) => Experience | undefined; k: (x: string) => string; ping: (e: "visit" | "start" | "complete", item?: string) => void;
   team: (body: Record<string, unknown>) => Promise<TeamRes>;
+  save: (body: Record<string, unknown>) => Promise<SaveRes>;
+  demo: boolean;
 };
 
 function Shell({ company, route, go, children }: { company?: Company; route?: Route; go?: (r: Route) => void; children: React.ReactNode }) {
@@ -240,7 +250,7 @@ function Shell({ company, route, go, children }: { company?: Company; route?: Ro
         )}
       </header>
       <main className="tv-main">{children}</main>
-      <footer className="tv-foot">Private to you. Your favorites and history stay on this device, and your employer never sees what you use.{company ? <span>{company.brand || company.name} Thrive</span> : null}</footer>
+      <footer className="tv-foot">Private to you. Your favorites and history stay on this device, and your employer never sees what you use.{go && <button className="tv-foot-link" onClick={() => go({ v: "progress" })}>Keep my progress across devices</button>}{company ? <span>{company.brand || company.name} Thrive</span> : null}</footer>
     </div>
   );
 }
@@ -309,6 +319,7 @@ function Home({ c }: { c: Ctx }) {
       </section>
 
       <GoalsBlock c={c} home />
+      <KeepCard c={c} />
 
       {pick && (
         <section className="tv-feature" aria-label="Your Daily Reset">
@@ -2315,4 +2326,167 @@ function RunTips({ c, week }: { c: Ctx; week: number }) {
       {rc.videos.length > 0 && <CoachVideos c={c} coach={{ name: rc.name, firm: "", url: "", videos: rc.videos }} title={`Watch ${rc.name}`} line="Short videos on form, pacing and staying injury-free." />}
     </div>
   );
+}
+
+
+// ================= Keep your progress (optional, by email link) =================
+// Nothing changes for people who never ask. For those who do, progress saves quietly and follows them to any device.
+
+type SaveRes = { ok: boolean; reason?: string; session?: string; data?: Record<string, unknown> | null; updatedAt?: string | null; wait?: boolean };
+type SaveState = { session: string; email: string; at?: string };
+const NO_SYNC = ["save", "keep-ask"]; // this device's own settings, never synced
+function syncKeys(c: Ctx) {
+  const pre = c.k("");
+  const out: string[] = [];
+  try { for (let i = 0; i < localStorage.length; i++) { const key = localStorage.key(i); if (key?.startsWith(pre) && !NO_SYNC.includes(key.slice(pre.length))) out.push(key.slice(pre.length)); } } catch {}
+  return out;
+}
+function snapshot(c: Ctx) { const o: Record<string, unknown> = {}; for (const x of syncKeys(c)) o[x] = store.get(c.k(x), null); return o; }
+/** Merge saved progress into this phone: keep the most done, combine lists, never drop either side. */
+function mergeInto(c: Ctx, server: Record<string, unknown>) {
+  const local = snapshot(c);
+  const out: Record<string, unknown> = { ...server, ...local };
+  for (const key of Object.keys(server)) {
+    const a = local[key], b = server[key];
+    if (a == null) { out[key] = b; continue; }
+    if (Array.isArray(a) && Array.isArray(b)) {
+      if (key === "teams") { const seen = new Set((a as MyTeam[]).map((t) => t.code)); out[key] = [...a, ...(b as MyTeam[]).filter((t) => !seen.has(t.code))]; }
+      else { const seen = new Set(a.map((x) => JSON.stringify(x))); out[key] = [...a, ...b.filter((x) => !seen.has(JSON.stringify(x)))].slice(0, 200); }
+    } else if (key === "goal" && a && b && typeof a === "object" && typeof b === "object") {
+      out[key] = ((b as GoalState).done?.length ?? 0) > ((a as GoalState).done?.length ?? 0) ? b : a;
+    } else if (key === "ch" && a && b && typeof a === "object" && typeof b === "object") {
+      const m: Record<string, ChState> = { ...(b as Record<string, ChState>), ...(a as Record<string, ChState>) };
+      for (const [id, sb] of Object.entries(b as Record<string, ChState>)) { const sa = (a as Record<string, ChState>)[id]; if (sa && Object.keys(sb.log ?? {}).length > Object.keys(sa.log ?? {}).length) m[id] = sb; }
+      out[key] = m;
+    }
+  }
+  quiet = true;
+  for (const [key, v] of Object.entries(out)) store.set(c.k(key), v);
+  quiet = false;
+  dispatchEvent(new Event(GOALS_EVT));
+  return out;
+}
+
+/** Saves a few seconds after anything changes; on open, picks up what other devices saved; handles the email link. */
+function SyncEngine({ c }: { c: Ctx }) {
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const push = async () => {
+      const st = store.get<SaveState | null>(c.k("save"), null);
+      if (!st) return;
+      const r = await c.save({ action: "push", session: st.session, data: snapshot(c) });
+      if (r.ok) store.set(c.k("save"), { ...st, at: new Date().toISOString() });
+      else if (r.reason === "signed_out") store.set(c.k("save"), null);
+    };
+    const onStore = (e: Event) => {
+      const key = String((e as CustomEvent).detail ?? "");
+      if (!key.startsWith(c.k("")) || NO_SYNC.includes(key.slice(c.k("").length))) return;
+      if (!store.get<SaveState | null>(c.k("save"), null)) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => void push(), 3000);
+    };
+    addEventListener("thrive-store", onStore);
+    // the email link: #signin-<token>
+    const h = location.hash.slice(1);
+    if (h.startsWith("signin-")) {
+      history.replaceState(null, "", location.pathname);
+      void c.save({ action: "redeem", t: h.slice(7) }).then(async (r) => {
+        if (!r.ok || !r.session) { c.go({ v: "progress" }); store.set(c.k("save-err"), r.reason === "expired" ? "That link has expired. Send yourself a new one." : "That link didn't work. Send yourself a new one."); return; }
+        const prev = store.get<SaveState | null>(c.k("save-pending"), null);
+        store.set(c.k("save"), { session: r.session, email: prev?.email ?? "", at: new Date().toISOString() });
+        store.set(c.k("save-pending"), null);
+        if (r.data) mergeInto(c, r.data);
+        await push();
+        c.go({ v: "progress", welcome: true });
+      });
+    } else {
+      const st = store.get<SaveState | null>(c.k("save"), null);
+      if (st) void c.save({ action: "pull", session: st.session }).then((r) => { if (r.ok && r.data) mergeInto(c, r.data); else if (r.reason === "signed_out") store.set(c.k("save"), null); if (r.ok) void push(); });
+    }
+    return () => { removeEventListener("thrive-store", onStore); if (timer) clearTimeout(timer); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
+/** On Home, once there's something worth keeping. "Not now" hides it for 30 days. */
+function KeepCard({ c }: { c: Ctx }) {
+  const { goal, chs, teams } = useGoals(c);
+  const st = store.get<SaveState | null>(c.k("save"), null);
+  const asked = store.get<number>(c.k("keep-ask"), 0);
+  const [, bump] = useState(0);
+  const worth = !!goal || Object.keys(chs).length > 0 || teams.length > 0;
+  if (st || !worth || Date.now() - asked < 30 * 864e5) return null;
+  return (
+    <section className="tv-keep">
+      <b>Keep your progress?</b>
+      <span>Right now it lives only on this phone. Save it so a new phone or your laptop picks up where you left off. No password.</span>
+      <div className="tv-keep-r"><button className="tv-keep-yes" onClick={() => c.go({ v: "progress" })}>Keep it</button><button className="tv-link" onClick={() => { store.set(c.k("keep-ask"), Date.now()); bump((n) => n + 1); }}>Not now</button></div>
+    </section>
+  );
+}
+
+function ProgressPage({ c, welcome }: { c: Ctx; welcome: boolean }) {
+  const [st, setSt] = useState<SaveState | null>(() => store.get<SaveState | null>(c.k("save"), null));
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(() => { const e = store.get<string>(c.k("save-err"), ""); if (e) store.set(c.k("save-err"), ""); return e; });
+  const [del, setDel] = useState(false);
+  const { goal, chs, teams } = useGoals(c);
+  const send = async () => {
+    const e = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e)) return setErr("That email doesn't look right.");
+    setBusy(true); setErr("");
+    const r = await c.save({ action: "send", email: e });
+    setBusy(false);
+    if (!r.ok) return setErr("We couldn't send it just now. Try again in a minute.");
+    store.set(c.k("save-pending"), { session: "", email: e });
+    setSent(e);
+  };
+  const what = [goal && !goal.finished ? `your ${goalById(goal.id)?.card ?? "goal"} plan` : "", Object.keys(chs).length ? `${Object.keys(chs).length} challenge${Object.keys(chs).length === 1 ? "" : "s"}` : "", c.favs.length ? `${c.favs.length} favorite${c.favs.length === 1 ? "" : "s"}` : "", teams.length ? `${teams.length} team${teams.length === 1 ? "" : "s"}` : ""].filter(Boolean);
+  const list = what.length > 1 ? `${what.slice(0, -1).join(", ")} and ${what[what.length - 1]}` : what[0] ?? "";
+  if (st) return (
+    <div className="tv-detail tv-gbody tv-prog">
+      {welcome && <div className="tv-prog-big"><span className="tv-prog-ok">{I.check}</span><h1>{list ? "Welcome back." : "You're all set."}</h1><p>{list ? `${list[0].toUpperCase()}${list.slice(1)} ${what.length === 1 && !list.endsWith("s") ? "is" : "are"} here.` : "Your progress will save as you go and follow you to any device."}</p></div>}
+      <div className="tv-gcard-box">
+        <b>Your saved progress</b>
+        {st.email && <div className="tv-prog-row"><span>Saved with</span><span>{st.email}</span></div>}
+        <div className="tv-prog-row"><span>Last saved</span><span>{st.at ? new Date(st.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "Soon"}</span></div>
+        <div className="tv-prog-row"><span>On another device</span><span>Open your email link there</span></div>
+        <div className="tv-prog-row"><button className="tv-link" onClick={() => { store.set(c.k("save"), null); setSt(null); }}>Sign out on this phone</button><span /></div>
+        <div className="tv-prog-row">{del ? <span>Delete everything we saved? Your progress stays on this phone. <button className="tv-link danger" onClick={async () => { await c.save({ action: "delete", session: st.session }); store.set(c.k("save"), null); setSt(null); setDel(false); }}>Yes, delete</button> · <button className="tv-link" onClick={() => setDel(false)}>Keep it</button></span> : <button className="tv-link danger" onClick={() => setDel(true)}>Delete my saved progress</button>}<span /></div>
+      </div>
+      <p className="tv-small">Your employer never sees your email or what you do in Thrive. Delete erases what we saved, right away.</p>
+    </div>
+  );
+  return (
+    <div className="tv-detail tv-gbody tv-prog">
+      {sent ? (
+        <div className="tv-prog-big">
+          <span className="tv-prog-ok mail">✉</span>
+          <h1>Check your email</h1>
+          <p>We sent a link to <b>{sent}</b>. Tap it on this phone, or on any device, to keep your progress there. It works for 30 minutes.</p>
+          {c.demo ? <button className="tv-btn" onClick={() => { store.set(c.k("save"), { session: "demo", email: sent, at: new Date().toISOString() }); setSt(store.get(c.k("save"), null)); c.go({ v: "progress", welcome: true }); }}>Demo: open the link</button>
+            : <p className="tv-small">Didn&apos;t get it? Check spam, or <button className="tv-link" onClick={() => setSent(null)}>try again</button>.</p>}
+        </div>
+      ) : (
+        <>
+          <div className="tv-prog-big"><span className="tv-prog-ok">{I.heart(true)}</span><h1>Keep your progress</h1><p>Right now everything lives on this phone. Add your email and we&apos;ll send a link. Tap it on any phone or computer and your goals, challenges and favorites come with you. No password.</p></div>
+          <div className="tv-gcard-box">
+            <label><span className="tv-glabel">Your email</span><input className="tv-ch-note" type="email" inputMode="email" autoComplete="email" value={email} placeholder="you@example.com" onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void send(); }} /></label>
+            <p className="tv-small" style={{ margin: 0 }}>We suggest a personal email. Your employer never sees it either way, and we don&apos;t keep the address itself.</p>
+            {err && <p className="tv-small" style={{ margin: 0, color: "#c2362b" }}>{err}</p>}
+            <button className="tv-btn big" disabled={busy || !email.trim()} onClick={() => void send()}>{busy ? "Sending…" : "Send my link"}</button>
+            {c.demo && <p className="tv-small" style={{ margin: 0 }}>This is the demo, so no email goes out.</p>}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function demoSave(b: Record<string, unknown>): SaveRes {
+  if (b.action === "send") return { ok: true };
+  if (b.action === "pull") return { ok: true, data: null };
+  return { ok: true };
 }
