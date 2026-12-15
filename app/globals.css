@@ -4428,12 +4428,31 @@ li.cur .tv-mcheck { border-color: #c4583a; color: #c4583a; animation: tv-ping 1.
 .tva-voice.on { border-color: var(--accent); background: var(--soft, #f1ede4); }
 
 /* Tips from the financial coach */
-.tv-tips .tv-tip-player { position: relative; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #000; margin-bottom: 12px; }
-.tv-tips .tv-tip-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-.tv-tip-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 46%); gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
-.tv-tip { position: relative; aspect-ratio: 16 / 9; border: 2px solid transparent; border-radius: 14px; overflow: hidden; padding: 0; background: var(--th-card); cursor: pointer; scroll-snap-align: start; }
-.tv-tip.on { border-color: var(--tv-gold, #c9a24a); }
-.tv-tip img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.tv-tip-play { position: absolute; left: 10px; bottom: 10px; min-width: 40px; height: 40px; padding: 0 8px; border-radius: 999px; background: rgba(20, 28, 48, .78); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 600; }
-.tv-tip-play svg { width: 20px; height: 20px; }
-.tv-tip-more { display: inline-block; margin-top: 10px; font-weight: 600; color: inherit; }
+.tv-tips .tv-vid-player { position: relative; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #000; margin-bottom: 12px; }
+.tv-tips .tv-vid-player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.tv-vid-strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 46%); gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+.tv-vid { position: relative; aspect-ratio: 16 / 9; border: 2px solid transparent; border-radius: 14px; overflow: hidden; padding: 0; background: var(--th-card); cursor: pointer; scroll-snap-align: start; }
+.tv-vid.on { border-color: var(--tv-gold, #c9a24a); }
+.tv-vid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tv-vid-play { position: absolute; left: 10px; bottom: 10px; min-width: 40px; height: 40px; padding: 0 8px; border-radius: 999px; background: rgba(20, 28, 48, .78); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 600; }
+.tv-vid-play svg { width: 20px; height: 20px; }
+.tv-vid-more { display: inline-block; margin-top: 10px; font-weight: 600; color: inherit; }
+
+/* Money tools: a swipe row of small cards; each opens in a sheet */
+.tv-mcards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(150px, 40%); gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.tv-mcards::-webkit-scrollbar { display: none; }
+@media (min-width: 760px) { .tv-mcards { grid-auto-columns: minmax(0, 1fr); } }
+.tv-mcard { scroll-snap-align: start; display: grid; gap: 3px; align-content: start; text-align: left; background: var(--th-card); border: 1px solid var(--th-line); border-radius: 16px; padding: 12px 14px; cursor: pointer; color: inherit; font: inherit; }
+.tv-mcard b { font-size: 15px; }
+.tv-mcard > span:last-child { font-size: 12.5px; color: var(--th-muted); line-height: 1.35; }
+.tv-mcard-i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, #e7b884 30%, var(--th-card)); color: #8a5a20; font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+:root[data-theme="dark"] .tv-mcard-i { color: #e7b884; }
+.tv-msheet-bg { position: fixed; inset: 0; z-index: 80; background: rgba(8, 12, 22, .62); backdrop-filter: blur(3px); display: flex; align-items: flex-end; justify-content: center; animation: tvFade .2s ease; }
+.tv-msheet { width: min(760px, 100%); max-height: 92vh; overflow-y: auto; background: var(--th-bg); color: var(--th-ink); border-radius: 24px 24px 0 0; padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); animation: tvUp .25s ease; border: 1px solid var(--th-line); box-shadow: 0 -10px 40px rgba(0, 0, 0, .35); }
+@media (min-width: 760px) { .tv-msheet-bg { align-items: center; } .tv-msheet { border-radius: 24px; } }
+.tv-msheet-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.tv-msheet-h h2 { margin: 0; font-size: 20px; }
+.tv-msheet-x { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--th-line); background: var(--th-card); color: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+.tv-msheet .tv-mtool { padding: 16px; }
+@keyframes tvUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes tvFade { from { opacity: 0; } to { opacity: 1; } }

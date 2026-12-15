@@ -510,20 +510,20 @@ function CoachVideos({ c, coach }: { c: Ctx; coach: NonNullable<ThriveExtras["co
     <section className="tv-row tv-tips">
       <div className="tv-row-h"><div><h2>Tips from {who}</h2><p>A few minutes each. Saving, investing, debt and the questions people actually ask.</p></div></div>
       {on && (
-        <div className="tv-tip-player">
+        <div className="tv-vid-player">
           <iframe src={`https://www.youtube-nocookie.com/embed/${on}?autoplay=1&rel=0&modestbranding=1&playsinline=1`} title={`Tip from ${who}`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
         </div>
       )}
-      <div className="tv-tip-strip">
+      <div className="tv-vid-strip">
         {vids.map((id, i) => (
-          <button key={id} className={`tv-tip ${on === id ? "on" : ""}`} onClick={() => open(id)} aria-label={`Play tip ${i + 1} from ${who}`}>
+          <button key={id} className={`tv-vid ${on === id ? "on" : ""}`} onClick={() => open(id)} aria-label={`Play tip ${i + 1} from ${who}`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`} alt="" loading="lazy" />
-            <span className="tv-tip-play" aria-hidden="true">{on === id ? "Playing" : I.play}</span>
+            <span className="tv-vid-play" aria-hidden="true">{on === id ? "Playing" : I.play}</span>
           </button>
         ))}
       </div>
-      {coach.youtube && <a className="tv-tip-more" href={coach.youtube} target="_blank" rel="noreferrer">More from {who} on YouTube →</a>}
+      {coach.youtube && <a className="tv-vid-more" href={coach.youtube} target="_blank" rel="noreferrer">More from {who} on YouTube →</a>}
     </section>
   );
 }
@@ -1423,20 +1423,50 @@ function NumIn({ id, label, value, set, pre, suf }: { id: string; label: string;
 }
 
 function MoneyTools({ coachName }: { coachName?: string }) {
-  const [tool, setTool] = useState<"grow" | "coffee" | "match" | "rainy" | "debt">("grow");
-  const tabs: [typeof tool, string][] = [["grow", "Watch it grow"], ["coffee", "Coffee math"], ["match", "401(k) match"], ["rainy", "Rainy day fund"], ["debt", "Debt-free date"]];
+  type T = "grow" | "coffee" | "match" | "rainy" | "debt";
+  const [tool, setTool] = useState<T | null>(null);
+  const tabs: [T, string, string, string][] = [
+    ["grow", "Watch it grow", "See $200 a month become real money", "↗"],
+    ["coffee", "Coffee math", "What a daily habit adds up to", "☕︎"],
+    ["match", "401(k) match", "The free money you might be missing", "+"],
+    ["rainy", "Rainy day fund", "How long to a 3-month cushion", "☂︎"],
+    ["debt", "Debt-free date", "Circle the day it's paid off", "✓"],
+  ];
+  const cur = tabs.find((t) => t[0] === tool);
+  useEffect(() => {
+    if (!tool) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") setTool(null); };
+    window.addEventListener("keydown", k);
+    const o = document.body.style.overflow; document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", k); document.body.style.overflow = o; };
+  }, [tool]);
   return (
     <section className="tv-row">
-      <div className="tv-row-h"><div><h2>Money tools</h2><p>Play with the numbers. Nothing you type is saved or sent anywhere.</p></div></div>
-      <div className="tv-mtabs" role="tablist">{tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tool === k} className={tool === k ? "on" : ""} onClick={() => setTool(k)}>{l}</button>)}</div>
-      <div className="tv-mtool">
-        {tool === "grow" && <Grow />}
-        {tool === "coffee" && <Coffee />}
-        {tool === "match" && <Match />}
-        {tool === "rainy" && <Rainy />}
-        {tool === "debt" && <Debt />}
+      <div className="tv-row-h"><div><h2>Money tools</h2><p>Quick, private, nothing is saved.</p></div></div>
+      <div className="tv-mcards">
+        {tabs.map(([k, l, d, ic]) => (
+          <button key={k} className="tv-mcard" onClick={() => setTool(k)}>
+            <span className="tv-mcard-i" aria-hidden="true">{ic}</span>
+            <b>{l}</b>
+            <span>{d}</span>
+          </button>
+        ))}
       </div>
-      <p className="tv-note">For learning only, using simple assumptions. Not financial advice.{coachName ? ` For your own situation, meet with ${coachName}.` : ""}</p>
+      {cur && (
+        <div className="tv-msheet-bg" onClick={() => setTool(null)}>
+          <div className="tv-msheet" role="dialog" aria-modal="true" aria-label={cur[1]} onClick={(e) => e.stopPropagation()}>
+            <div className="tv-msheet-h"><h2>{cur[1]}</h2><button className="tv-msheet-x" onClick={() => setTool(null)} aria-label="Close">×</button></div>
+            <div className="tv-mtool">
+              {tool === "grow" && <Grow />}
+              {tool === "coffee" && <Coffee />}
+              {tool === "match" && <Match />}
+              {tool === "rainy" && <Rainy />}
+              {tool === "debt" && <Debt />}
+            </div>
+            <p className="tv-note">For learning only, using simple assumptions. Not financial advice.{coachName ? ` For your own situation, meet with ${coachName}.` : ""}</p>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
