@@ -670,7 +670,7 @@ function Detail({ c, e }: { c: Ctx; e: Experience }) {
     <>
       <Scene look={e.look} className="tv-hero detail">
         <div className="tv-hero-in">
-          <span className="tv-eyebrow">{e.side === "reset" ? "Alza Reset" : "Alza Move"} · {CAT_LABEL[e.cat]}</span>
+          <span className="tv-eyebrow">{e.side === "reset" ? "Reset" : "Move"} · {CAT_LABEL[e.cat]}</span>
           <h1>{e.title}</h1>
           <div className="tv-meta">
             <span>{mins(e.minutes)}</span>
