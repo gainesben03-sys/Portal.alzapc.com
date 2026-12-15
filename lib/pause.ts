@@ -40,12 +40,12 @@ export function cleanVideos(x: unknown): string[] {
   for (const v of list) { const id = ytId(String(v)); if (id && !out.includes(id)) out.push(id); }
   return out.slice(0, 8);
 }
-export const DEFAULT_PARTNER: PausePartner = { name: "Chris", firm: "Wood Financial", url: "", youtube: "https://www.youtube.com/@woodfinancialstrategies" };
+export const DEFAULT_PARTNER: PausePartner = { name: "Chris", firm: "Wood Financial", url: "", youtube: "https://www.youtube.com/@woodfinancialstrategies", videos: ["f0vF7_i0Uiw"] };
 export function cleanPartner(x: unknown): PausePartner {
   const o = (x ?? {}) as Record<string, unknown>;
   const url = String(o.url ?? "").trim().slice(0, 300);
   const yt = String(o.youtube ?? DEFAULT_PARTNER.youtube ?? "").trim().replace(/[?&]si=[^&]*/, "").slice(0, 300);
-  return { name: String(o.name ?? DEFAULT_PARTNER.name).trim().slice(0, 60), firm: String(o.firm ?? DEFAULT_PARTNER.firm).trim().slice(0, 80), url: /^https:\/\//.test(url) ? url : "", youtube: /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(yt) ? yt : undefined, videos: cleanVideos(o.videos) };
+  return { name: String(o.name ?? DEFAULT_PARTNER.name).trim().slice(0, 60), firm: String(o.firm ?? DEFAULT_PARTNER.firm).trim().slice(0, 80), url: /^https:\/\//.test(url) ? url : "", youtube: /^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(yt) ? yt : undefined, videos: cleanVideos(o.videos ?? DEFAULT_PARTNER.videos) };
 }
 
 export interface PauseRitual extends PauseWords {
