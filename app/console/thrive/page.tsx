@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlzaNav, AlzaTopbar, useGuard, useToast } from "@/components/ui";
 import {
-  BREATHS, BreathId, Cat, CAT_LABEL, cleanSettings, EMPTY_SETTINGS, Experience, LIBRARY, Look, MOVE_CATS, Need, NEEDS, RESET_CATS, THEMES, ThriveSettings, themeFor,
+  BREATHS, BreathId, Cat, CAT_LABEL, cleanSettings, DEFAULT_VOICE, VOICES, EMPTY_SETTINGS, Experience, LIBRARY, Look, MOVE_CATS, Need, NEEDS, RESET_CATS, THEMES, ThriveSettings, themeFor,
 } from "@/lib/thrive";
 import { useStore } from "@/lib/store";
 import { authHeader, LIVE } from "@/lib/supabase";
@@ -99,7 +99,7 @@ export default function ConsoleThrive() {
         <p className="small muted" style={{ marginTop: 6 }}>Move + Reset for employees: guided sessions, breathing, stretches, walks and calm sounds. Turn it on per company under Features. Employees open their company&apos;s link, no sign-in. Their favorites and history stay on their own device. Companies only ever see totals.</p>
 
         <div className="seg tva-seg" style={{ margin: "10px 0 14px" }} role="tablist">
-          {([["library", "Library"], ["schedule", "Daily Reset & themes"], ["companies", "Companies & counts"]] as const).map(([k, l]) => (
+          {([["library", "Library"], ["schedule", "Voice, Daily Reset & themes"], ["companies", "Companies & counts"]] as const).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
@@ -131,7 +131,8 @@ export default function ConsoleThrive() {
           </div>
         ) : tab === "schedule" ? (
           <>
-            <div className="card section">
+            <VoiceCard voiceId={set.voiceId} onChange={(v) => change({ ...set, voiceId: v })} dirty={dirty} />
+            <div className="card section" style={{ marginTop: 14 }}>
               <h2 style={{ margin: 0 }}>Daily Reset</h2>
               <p className="small muted" style={{ margin: "4px 0 10px" }}>The featured session at the top of Thrive. With nothing scheduled, it rotates through short sessions on its own, a new one each day. Schedule one to feature it from a date until the next pick takes over.</p>
               {[...set.featured].sort((a, b) => a.from.localeCompare(b.from)).map((f, i) => (
@@ -319,3 +320,40 @@ function Editor({ e, cos, onChange, onDelete, toast }: { e: Experience; cos: Co[
   );
 }
 
+
+function VoiceCard({ voiceId, onChange, dirty }: { voiceId?: string; onChange: (v: string | undefined) => void; dirty: boolean }) {
+  const cur = voiceId || DEFAULT_VOICE;
+  const known = VOICES.some((v) => v.id === cur);
+  const [custom, setCustom] = useState(known ? "" : cur);
+  const [msg, setMsg] = useState("");
+  const sample = () => {
+    if (dirty) return setMsg("Save first, then play the sample.");
+    setMsg("Loading…");
+    const a = new Audio(`/api/thrive/voice?k=c.find-calm.0&v=${cur}`);
+    a.oncanplay = () => setMsg("");
+    a.onerror = () => setMsg("Couldn't play it. Open the voice test below to see why.");
+    void a.play().catch(() => setMsg("Couldn't play it. Open the voice test below to see why."));
+  };
+  return (
+    <div className="card section">
+      <h2 style={{ margin: 0 }}>Voice</h2>
+      <p className="small muted" style={{ margin: "4px 0 10px" }}>The voice that guides Reset sessions, Move steps and quests, from ElevenLabs. Each line is made once and saved, so changing the voice re-makes lines the next time they play.</p>
+      <div className="tva-voices">
+        {VOICES.map((v) => (
+          <label key={v.id} className={`tva-voice ${cur === v.id ? "on" : ""}`}>
+            <input type="radio" name="voice" checked={cur === v.id} onChange={() => onChange(v.id === DEFAULT_VOICE ? undefined : v.id)} />
+            <b>{v.name}</b><span>{v.line}</span>
+          </label>
+        ))}
+      </div>
+      <label className="f" style={{ marginTop: 10 }}>Or paste any ElevenLabs voice ID (Voices, then the voice&apos;s menu, then Copy voice ID)
+        <input className="f" value={custom} placeholder="e.g. 21m00Tcm4TlvDq8ikWAM" onChange={(e) => { const v = e.target.value.trim(); setCustom(v); if (/^[A-Za-z0-9]{10,40}$/.test(v)) onChange(v); }} />
+      </label>
+      <div className="row" style={{ gap: 10, alignItems: "center", marginTop: 10, flexWrap: "wrap" }}>
+        <button className="btn sm" onClick={sample}>Play a sample</button>
+        <a className="linklike small" href="/api/thrive/voice?check=test" target="_blank" rel="noreferrer">Run the voice test</a>
+        {msg && <span className="small muted">{msg}</span>}
+      </div>
+    </div>
+  );
+}

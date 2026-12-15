@@ -313,8 +313,62 @@ export const sound = {
 // Fallback: the device's own best voice, slowed and softened.
 let natural: boolean | null = null;
 let checking: Promise<boolean> | null = null;
-const cache = new Map<string, HTMLAudioElement>();
-let playingEl: HTMLAudioElement | null = null;
+// Natural lines are decoded and played through the same audio context as the music. iPhones unlock that
+// context on the first tap, so lines that start later on a timer still play (a new <audio> would be blocked).
+const buffers = new Map<string, Promise<AudioBuffer | null>>();
+let playingSrc: AudioBufferSourceNode | null = null;
+let voiceGain: GainNode | null = null;
+let sayId = 0;
+
+let voiceIdNow = "";
+const src = (key: string) => `/api/thrive/voice?k=${encodeURIComponent(key)}&v=${voiceIdNow}`;
+function load(key: string): Promise<AudioBuffer | null> {
+  if (!buffers.has(key)) {
+    const c = ac();
+    buffers.set(key, !c ? Promise.resolve(null) : fetch(src(key)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+      .then((b) => new Promise<AudioBuffer>((res, rej) => c.decodeAudioData(b, res, rej)))
+      .catch(() => { buffers.delete(key); return null; }));
+  }
+  return buffers.get(key)!;
+}
+
+export const voice = {
+  supported: () => typeof window !== "undefined" && ("speechSynthesis" in window || natural === true),
+  /** Is the natural voice set up on the server? */
+  async ready(): Promise<boolean> {
+    if (natural !== null) return natural;
+    if (!checking) checking = fetch("/api/thrive/voice?check=1", { cache: "no-store" }).then((r) => r.json()).then((j) => { voiceIdNow = String(j.voice ?? ""); return !!j.ok; }).catch(() => false).then((ok) => (natural = ok));
+    return checking;
+  },
+  isNatural: () => natural === true,
+  /** Warm up the next line so it starts without a gap. */
+  prefetch(key?: string) { if (key && natural === true) void load(key); },
+  /** Say a line. With a key and the natural voice ready, plays the natural recording; otherwise the device voice. */
+  say(text: string, key?: string) {
+    voice.stop();
+    const id = ++sayId;
+    if (key && natural === true) {
+      void load(key).then((buf) => {
+        if (id !== sayId) return; // something else started meanwhile
+        const c = ac();
+        if (!buf || !c || !master) return deviceSay(text);
+        if (!voiceGain) { voiceGain = c.createGain(); voiceGain.gain.value = 1.15; voiceGain.connect(c.destination); }
+        const n = c.createBufferSource();
+        n.buffer = buf; n.connect(voiceGain);
+        n.onended = () => { if (playingSrc === n) { playingSrc = null; sound.duck(false); } };
+        playingSrc = n; sound.duck(true); n.start();
+      });
+      return;
+    }
+    deviceSay(text);
+  },
+  stop() {
+    sayId++;
+    if (playingSrc) { try { playingSrc.stop(); } catch {} playingSrc = null; }
+    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+    sound.duck(false);
+  },
+};
 
 function pickVoice(): SpeechSynthesisVoice | null {
   if (typeof speechSynthesis === "undefined") return null;
@@ -330,44 +384,6 @@ function pickVoice(): SpeechSynthesisVoice | null {
   };
   return vs.sort((a, b) => score(b) - score(a))[0] ?? null;
 }
-
-const src = (key: string) => `/api/thrive/voice?k=${encodeURIComponent(key)}`;
-
-export const voice = {
-  supported: () => typeof window !== "undefined" && ("speechSynthesis" in window || natural === true),
-  /** Is the natural voice set up on the server? */
-  async ready(): Promise<boolean> {
-    if (natural !== null) return natural;
-    if (!checking) checking = fetch("/api/thrive/voice?check=1").then((r) => r.json()).then((j) => !!j.ok).catch(() => false).then((ok) => (natural = ok));
-    return checking;
-  },
-  isNatural: () => natural === true,
-  /** Warm up the next line so it starts without a gap. */
-  prefetch(key?: string) {
-    if (!key || natural !== true || cache.has(key)) return;
-    const a = new Audio(); a.preload = "auto"; a.src = src(key); cache.set(key, a);
-  },
-  /** Say a line. With a key and the natural voice ready, plays the natural recording; otherwise the device voice. */
-  say(text: string, key?: string) {
-    voice.stop();
-    if (key && natural === true) {
-      const a = cache.get(key) ?? new Audio(src(key));
-      cache.set(key, a);
-      playingEl = a;
-      a.currentTime = 0; a.volume = 1;
-      sound.duck(true);
-      a.onended = () => sound.duck(false);
-      a.play().catch(() => { sound.duck(false); deviceSay(text); });
-      return;
-    }
-    deviceSay(text);
-  },
-  stop() {
-    if (playingEl) { playingEl.pause(); playingEl = null; }
-    if (typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
-    sound.duck(false);
-  },
-};
 
 function deviceSay(text: string) {
   if (typeof speechSynthesis === "undefined") return;

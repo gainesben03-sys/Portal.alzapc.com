@@ -4420,3 +4420,9 @@ li.cur .tv-mcheck { border-color: #c4583a; color: #c4583a; animation: tv-ping 1.
 .tv-quest-done { width: 100%; box-sizing: border-box; }
 .tv-quest-done .tv-after { flex-wrap: wrap; }
 .tv-quest-done { grid-template-columns: minmax(0, 1fr); } .tv-quest-done > * { max-width: 100%; }
+.tva-voices { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.tva-voice { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+.tva-voice input { grid-row: span 2; }
+.tva-voice b { font-size: 14.5px; }
+.tva-voice span { font-size: 12.5px; color: var(--muted); }
+.tva-voice.on { border-color: var(--accent); background: var(--soft, #f1ede4); }

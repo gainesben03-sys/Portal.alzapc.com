@@ -712,6 +712,7 @@ export interface ThriveSettings {
   edits: Record<string, Partial<Experience>>; // changes to built-in ones (title, short, status, scope, audio)
   featured: { from: string; id: string }[]; // scheduled Daily Reset picks (yyyy-mm-dd)
   themes: Record<string, { title?: string; line?: string; challenge?: Partial<Challenge> }>; // "1".."12"
+  voiceId?: string; // ElevenLabs voice for the natural voice (blank = the default soft voice)
 }
 export const EMPTY_SETTINGS: ThriveSettings = { custom: [], edits: {}, featured: [], themes: {} };
 
@@ -784,7 +785,8 @@ export function cleanSettings(x: unknown): ThriveSettings {
     const c = (v.challenge ?? {}) as Record<string, unknown>;
     themes[k] = { title: s(v.title, 60) || undefined, line: s(v.line, 140) || undefined, challenge: { title: s(c.title, 60) || undefined, goal: s(c.goal, 140) || undefined, how: s(c.how, 240) || undefined } };
   }
-  return { custom, edits, featured, themes };
+  const voiceId = /^[A-Za-z0-9]{10,40}$/.test(String(o.voiceId ?? "")) ? String(o.voiceId) : undefined;
+  return { custom, edits, featured, themes, voiceId };
 }
 
 /** Everything one company sees today: built-ins with HR's edits, plus HR's own, live and in scope. */
@@ -841,6 +843,17 @@ export const PILLAR = {
   money: { name: "Thrive Financially", short: "Money", line: "Plan, save, ask anything.", look: "sand" as Look, color: "#b07a35" },
   together: { name: "Thrive Together", short: "Together", line: "Notice each other. Celebrate the wins.", look: "dusk" as Look, color: "#c4583a" },
 };
+
+/** A few ElevenLabs voices that suit Thrive. Any voice ID from ElevenLabs works too. */
+export const VOICES: { id: string; name: string; line: string }[] = [
+  { id: "EXAVITQu4vr4xnSDxMaL", name: "Sarah", line: "Soft and warm (default)" },
+  { id: "XrExE9yKIg1WjnnlVkGX", name: "Matilda", line: "Friendly, gentle" },
+  { id: "pFZP5JQG7iQjIQuC4Bku", name: "Lily", line: "Calm, British" },
+  { id: "Xb7hH8MSUJpSbSDYk0k2", name: "Alice", line: "Clear, British" },
+  { id: "JBFqnCBsd6RMkjVDRZzb", name: "George", line: "Warm, deep" },
+  { id: "nPczCjzI2devNBz1zQrb", name: "Brian", line: "Deep, steady" },
+];
+export const DEFAULT_VOICE = "EXAVITQu4vr4xnSDxMaL";
 
 export const COACH_NOTE = "No fees for coaching or planning; standard commissions apply only if an employee chooses to invest through the advisor.";
 

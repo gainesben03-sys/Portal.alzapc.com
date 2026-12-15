@@ -4,13 +4,29 @@
 // Needs ELEVENLABS_API_KEY in Vercel. ELEVENLABS_VOICE_ID is optional (a soft, calm voice by default).
 import { createHash } from "crypto";
 import { NextResponse } from "next/server";
-import { LIBRARY, libraryFor, Experience } from "@/lib/thrive";
+import { DEFAULT_VOICE, LIBRARY, libraryFor, Experience } from "@/lib/thrive";
 import { MISSIONS } from "@/lib/thrivequest";
 import { readThrive } from "@/lib/thriveserver";
 import { admin, SERVER_LIVE } from "@/lib/server";
 
 const KEY = () => process.env.ELEVENLABS_API_KEY || "";
-const VOICE = () => process.env.ELEVENLABS_VOICE_ID || "EXAVITQu4vr4xnSDxMaL";
+let voiceCache: { id: string; at: number } | null = null;
+/** The voice HR picked in Console > Thrive, else ELEVENLABS_VOICE_ID, else the default soft voice. */
+async function voiceId(): Promise<string> {
+  if (voiceCache && Date.now() - voiceCache.at < 60000) return voiceCache.id;
+  let id = "";
+  if (SERVER_LIVE) { try { id = (await readThrive(admin())).voiceId ?? ""; } catch {} }
+  id = id || process.env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE;
+  voiceCache = { id, at: Date.now() };
+  return id;
+}
+async function speak(text: string, voice: string) {
+  return fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`, {
+    method: "POST",
+    headers: { "xi-api-key": KEY(), "Content-Type": "application/json", Accept: "audio/mpeg" },
+    body: JSON.stringify({ text, model_id: "eleven_multilingual_v2", voice_settings: { stability: 0.62, similarity_boost: 0.75, style: 0.12, use_speaker_boost: true, speed: 0.86 } }),
+  }).catch(() => null);
+}
 const BREATH: Record<string, string> = { in: "Breathe in.", hold: "Hold.", out: "Breathe out." };
 const mem = new Map<string, ArrayBuffer>();
 
@@ -37,13 +53,23 @@ async function lineFor(k: string): Promise<string | null> {
 
 export async function GET(req: Request) {
   const u = new URL(req.url);
-  if (u.searchParams.get("check")) return NextResponse.json({ ok: !!KEY() }, { headers: { "Cache-Control": "no-store" } });
+  const check = u.searchParams.get("check");
+  if (check === "test") {
+    // a quick self-test HR can open in a browser: is the key there, and does ElevenLabs accept it?
+    if (!KEY()) return NextResponse.json({ key: false, fix: "Add ELEVENLABS_API_KEY in Vercel for this project, then redeploy." }, { headers: { "Cache-Control": "no-store" } });
+    const v = await voiceId();
+    const r = await speak("Breathe in.", v);
+    const detail = r && !r.ok ? (await r.text().catch(() => "")).slice(0, 300) : "";
+    return NextResponse.json({ key: true, voice: v, elevenlabs: r ? r.status : "unreachable", ok: !!r?.ok, detail: detail || undefined }, { headers: { "Cache-Control": "no-store" } });
+  }
+  if (check) return NextResponse.json({ ok: !!KEY(), voice: KEY() ? await voiceId() : undefined }, { headers: { "Cache-Control": "no-store" } });
   if (!KEY()) return NextResponse.json({ ok: false, reason: "not_configured" }, { status: 404 });
   const k = String(u.searchParams.get("k") ?? "").slice(0, 120);
   if (!/^(b|m|ms|c|s|e)\.[a-z0-9-]{1,60}(\.\d{1,3})?$/.test(k)) return NextResponse.json({ ok: false }, { status: 400 });
   const text = await lineFor(k);
   if (!text) return NextResponse.json({ ok: false }, { status: 404 });
-  const id = createHash("sha1").update(`${VOICE()}|v2|${text}`).digest("hex");
+  const voice = await voiceId();
+  const id = createHash("sha1").update(`${voice}|v2|${text}`).digest("hex");
   const out = (buf: ArrayBuffer) => new NextResponse(buf, { headers: { "Content-Type": "audio/mpeg", "Cache-Control": "public, max-age=604800, s-maxage=31536000, immutable" } });
 
   if (mem.has(id)) return out(mem.get(id)!);
@@ -54,11 +80,7 @@ export async function GET(req: Request) {
   }
   // the dots in the scripts mean "pause here": turn them into a short break
   const spoken = text.replace(/\.\.\./g, ", ").replace(/\s+/g, " ").trim();
-  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(VOICE())}?output_format=mp3_44100_128`, {
-    method: "POST",
-    headers: { "xi-api-key": KEY(), "Content-Type": "application/json", Accept: "audio/mpeg" },
-    body: JSON.stringify({ text: spoken, model_id: "eleven_multilingual_v2", voice_settings: { stability: 0.62, similarity_boost: 0.75, style: 0.12, use_speaker_boost: true, speed: 0.86 } }),
-  }).catch(() => null);
+  const r = await speak(spoken, voice);
   if (!r?.ok) return NextResponse.json({ ok: false, reason: `voice_${r?.status ?? "down"}` }, { status: 502 });
   const buf = await r.arrayBuffer();
   if (mem.size > 400) mem.clear();
