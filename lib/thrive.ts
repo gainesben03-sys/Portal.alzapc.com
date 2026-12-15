@@ -729,7 +729,27 @@ export interface ThriveSettings {
   themes: Record<string, { title?: string; line?: string; challenge?: Partial<Challenge> }>; // "1".."12"
   voiceId?: string; // ElevenLabs voice for the natural voice (blank = the default soft voice)
   scenes?: Partial<Record<SceneId, SceneFile>>; // uploaded scene videos (storage paths), changed only through the scene actions
+  runCoach?: RunCoach; // running tips on the 5K and half marathon goals
 }
+export interface RunCoach { name: string; line: string; tips: string[]; videos: string[] }
+// Starter tips. Edit them in Console > Thrive > Running coach (have the coach read them before they go out).
+export const DEFAULT_RUN_COACH: RunCoach = {
+  name: "Coach Jessica", line: "Running coach", videos: [],
+  tips: [
+    "Easy days should feel easy. If you can't talk in full sentences, slow down. That's where most of your fitness gets built.",
+    "Start every run with five minutes of brisk walking. Your legs and lungs will thank you.",
+    "Shorter, quicker steps beat long strides. Land under your hips, not out in front of you.",
+    "Walk breaks are a strategy, not a failure. Plenty of strong runners use them.",
+    "Shoes matter more than any gear. Get fitted at a running store, and replace them every 300 to 500 miles.",
+    "Sore is normal. Sharp pain in one spot is not. Take two days off and see how it feels.",
+    "Sleep is training. Most of your progress happens while you rest.",
+    "Drink water through the day, not just right before you run.",
+    "If a week felt too hard, repeat it. The plan works for you, not the other way around.",
+    "Run with a friend or your team. You'll show up more often.",
+    "The week before race day, do less. You can't cram fitness, but you can arrive rested.",
+    "Race day: nothing new. Same shoes, same breakfast, and start slower than you want to.",
+  ],
+};
 export const EMPTY_SETTINGS: ThriveSettings = { custom: [], edits: {}, featured: [], themes: {} };
 
 const s = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
@@ -808,7 +828,14 @@ export function cleanSettings(x: unknown): ThriveSettings {
     if (!isSceneId(k) || !v || !PATH.test(String(v.v ?? ""))) continue;
     scenes[k] = { v: String(v.v), p: PATH.test(String(v.p ?? "")) ? String(v.p) : undefined, at: s(v.at, 30) };
   }
-  return { custom, edits, featured, themes, voiceId, scenes: Object.keys(scenes).length ? scenes : undefined };
+  const rc = (o.runCoach ?? null) as Record<string, unknown> | null;
+  const runCoach: RunCoach | undefined = rc ? {
+    name: s(rc.name, 40) || DEFAULT_RUN_COACH.name,
+    line: s(rc.line, 60),
+    tips: (Array.isArray(rc.tips) ? rc.tips : []).map((t) => s(t, 280)).filter(Boolean).slice(0, 40),
+    videos: (Array.isArray(rc.videos) ? rc.videos : []).map((v) => String(v)).filter((v) => /^[\w-]{11}$/.test(v)).slice(0, 8),
+  } : undefined;
+  return { custom, edits, featured, themes, voiceId, scenes: Object.keys(scenes).length ? scenes : undefined, runCoach };
 }
 
 /** Everything one company sees today: built-ins with HR's edits, plus HR's own, live and in scope. */

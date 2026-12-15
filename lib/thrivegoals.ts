@@ -11,6 +11,11 @@ export interface GoalDef {
   grad: [string, string];
   session: (week: number, i: number, n: number, last: boolean) => string;
   res: Res[];
+  level?: "Beginner" | "Intermediate" | "Faster"; // goals with more than one level
+  levelLine?: string; // who the level is for
+  variantOf?: string; // another level of this goal (the Beginner one is the main entry)
+  pick?: { card: string; sub: string }; // how the main entry shows in the Big goals row
+  running?: boolean; // shows running tips
 }
 
 const NHS_STRENGTH: Res = { name: "NHS strength exercises", note: "Simple moves, shown step by step", url: "https://www.nhs.uk/live-well/exercise/strength-exercises/" };
@@ -18,6 +23,7 @@ const NHS_STRENGTH: Res = { name: "NHS strength exercises", note: "Simple moves,
 export const GOALS: GoalDef[] = [
   {
     id: "5k", title: "Your first 5K", card: "First 5K", sub: "Walk or run · 9 weeks", finish: "Run or walk a 5K",
+    level: "Beginner", levelLine: "New to running, or coming back. Walk/run, 9 weeks.", pick: { card: "5K", sub: "3 levels · 6 to 9 weeks" }, running: true,
     intro: "Walk it, run it, or both. It starts with short runs between walks, and you build from there.",
     weeks: 9, perWeek: 3, days: [0, 2, 5], time: "07:00", grad: ["#17505d", "#2f8a8a"],
     session: (w, _i, _n, last) => last ? "Your 5K. Go at your own pace. Walk breaks are fine." : [
@@ -43,6 +49,39 @@ export const GOALS: GoalDef[] = [
     weeks: 4, perWeek: 7, days: [0, 1, 2, 3, 4, 5, 6], time: "12:15", grad: ["#b07a35", "#d9a25b"],
     session: (w) => `Walk ${["6,000", "7,500", "8,500", "10,000"][w]} steps today. A walk at lunch gets you most of the way.`,
     res: [{ name: "NHS: get active", note: "Easy ways to fit in more walking", url: "https://www.nhs.uk/better-health/get-active/" }],
+  },
+  {
+    id: "5k-int", variantOf: "5k", level: "Intermediate", levelLine: "You can run 20 minutes. Run the whole 5K, 6 weeks.", running: true,
+    title: "Run the whole 5K", card: "5K, intermediate", sub: "Run it all · 6 weeks", finish: "Run a 5K without walking",
+    intro: "Easy runs, one day a little faster, and one longer run that grows. Easy should feel like you could chat.",
+    weeks: 6, perWeek: 3, days: [1, 3, 5], time: "06:45", grad: ["#17505d", "#2f8a8a"],
+    session: (w, i, _n, last) => last ? "Race day: run your 5K. Start easy, finish strong." : i === 0
+      ? `Easy run, ${[20, 20, 25, 25, 30, 20][w]} minutes.`
+      : i === 1 ? ["Easy 15 min, then 4 × 1 min a little faster, walk 1 min between.", "Easy 15 min, then 5 × 1 min a little faster.", "Easy 15 min, then 6 × 1 min a little faster.", "Easy 20 min, then 3 × 3 min a little faster, 2 min easy between.", "Easy 20 min, then 4 × 3 min a little faster.", "Easy 15 min with 4 short, relaxed pickups."][w]
+      : `Long easy run: ${[2, 2.5, 2.5, 3, 3, 3][w]} miles.`,
+    res: [{ name: "Hal Higdon training plans", note: "Free, the classic plans for every level", url: "https://www.halhigdon.com/" }, { name: "Find a race", note: "Pick a date to aim for", url: "https://runsignup.com/" }],
+  },
+  {
+    id: "5k-fast", variantOf: "5k", level: "Faster", levelLine: "You already run 5Ks. Take time off your best, 6 weeks.", running: true,
+    title: "A faster 5K", card: "5K, faster", sub: "Get quicker · 6 weeks", finish: "Run a new best 5K",
+    intro: "One speed day, one easy day, one tempo day. The easy day matters as much as the hard ones.",
+    weeks: 6, perWeek: 3, days: [1, 3, 5], time: "06:30", grad: ["#17505d", "#2f8a8a"],
+    session: (w, i, _n, last) => last ? "Race day: go for it. Even pace for 2 miles, then push." : i === 0
+      ? ["Warm up 10 min. 6 × 400 m at goal 5K pace, 2 min jog between.", "Warm up 10 min. 8 × 400 m at goal pace.", "Warm up 10 min. 5 × 800 m at goal pace, 3 min jog between.", "Warm up 10 min. 6 × 800 m at goal pace.", "Warm up 10 min. 3 × 1 mile a little slower than goal pace, 3 min jog between.", "Warm up 10 min. 4 × 400 m at goal pace. Stay fresh."][w]
+      : i === 1 ? `Easy run, ${[30, 35, 35, 40, 40, 25][w]} minutes. Truly easy.`
+      : `Tempo: warm up, then ${[15, 20, 20, 25, 25, 10][w]} min comfortably hard, cool down.`,
+    res: [{ name: "Hal Higdon training plans", note: "Free, the classic plans for every level", url: "https://www.halhigdon.com/" }, { name: "Find a race", note: "Pick a date to aim for", url: "https://runsignup.com/" }],
+  },
+  {
+    id: "half-int", variantOf: "half", level: "Intermediate", levelLine: "You run regularly. All running, with one faster day a week.", running: true,
+    title: "A stronger half marathon", card: "Half, intermediate", sub: "Run it all · 12 weeks", finish: "Run 13.1 miles",
+    intro: "One easy day, one faster day, one long day. Most of your miles should feel easy.",
+    weeks: 12, perWeek: 3, days: [1, 3, 5], time: "06:30", grad: ["#4b3a78", "#7c69b0"],
+    session: (w, i, _n, last) => last ? "Race day: 13.1 miles. Run the first half slower than you want." : i === 0
+      ? `Easy run, ${w < 4 ? 35 : w < 8 ? 40 : 45} minutes.`
+      : i === 1 ? (w % 2 === 0 ? `Tempo: warm up, ${w < 6 ? 20 : 30} min comfortably hard, cool down.` : `Warm up, ${w < 6 ? 5 : 6} × 800 m a little faster, 2 min jog between.`)
+      : `Long run: ${[5, 6, 6, 7, 8, 9, 10, 8, 11, 12, 8, 13.1][w]} miles at an easy pace.`,
+    res: [{ name: "Hal Higdon training plans", note: "Free, the classic plans for every level", url: "https://www.halhigdon.com/" }, { name: "Find a race", note: "Pick a date to aim for", url: "https://runsignup.com/" }],
   },
   {
     id: "pushups", title: "Your first 10 push-ups", card: "First 10 push-ups", sub: "From the wall up · 6 weeks", finish: "Do 10 push-ups in a row",
@@ -78,6 +117,7 @@ export const GOALS: GoalDef[] = [
   },
   {
     id: "half", title: "A half marathon", card: "Half marathon", sub: "Run or walk · 12 weeks", finish: "Finish 13.1 miles",
+    level: "Beginner", levelLine: "Run it or walk it. Two easy days and one long day.", pick: { card: "Half marathon", sub: "2 levels · 12 weeks" }, running: true,
     intro: "Run it or walk it. Two easy days and one long day each week. Walk breaks are a real strategy, not a cheat.",
     weeks: 12, perWeek: 3, days: [1, 3, 5], time: "06:30", grad: ["#4b3a78", "#7c69b0"],
     session: (w, i, _n, last) => last ? "Race day: 13.1 miles. Start slower than you want to." : i < 2 ? `Easy run or walk, ${w < 4 ? 30 : w < 8 ? 35 : 40} minutes.` : `Long day: ${[3, 4, 4, 5, 6, 7, 8, 6, 9, 10, 8, 13.1][w]} miles, at a pace you can talk at.`,
@@ -105,6 +145,10 @@ export const GOALS: GoalDef[] = [
 ];
 
 export const goalById = (id: string) => GOALS.find((g) => g.id === id);
+/** The goals in the Big goals row: one entry per goal, levels live on its page. */
+export const MAIN_GOALS = () => GOALS.filter((g) => !g.variantOf);
+/** All levels of a goal, Beginner first. */
+export const levelsOf = (g: GoalDef) => { const head = g.variantOf ?? g.id; return GOALS.filter((x) => x.id === head || x.variantOf === head); };
 export const sessionsOf = (g: GoalDef) => g.total ?? g.weeks * g.perWeek;
 
 /** Plan dates: walk forward from the start date, one session on each chosen weekday. Local dates, yyyy-mm-dd. */

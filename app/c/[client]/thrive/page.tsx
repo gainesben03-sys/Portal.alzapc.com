@@ -27,6 +27,7 @@ export default function ThriveOverview() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [ready, setReady] = useState(true);
   const [shouts, setShouts] = useState(0);
+  const [teams, setTeams] = useState<{ teams: number; people: number } | null>(null);
   const [draft, setDraft] = useState<ThriveCompanySettings>({});
   const [dirty, setDirty] = useState(false);
 
@@ -38,6 +39,7 @@ export default function ThriveOverview() {
       const m = new Date().toISOString().slice(0, 7);
       setRows([{ month: m, visit: 61, start: 44, complete: 31, wellhub: 9, coach: -1 }]);
       setShouts(23);
+      setTeams({ teams: 2, people: 9 });
       return;
     }
     (async () => {
@@ -46,7 +48,7 @@ export default function ThriveOverview() {
       if (link?.ok) setUrl(link.url);
       if (canEdit) {
         const st = await fetch("/api/thrive", { method: "POST", headers: h, body: JSON.stringify({ action: "stats", clientId }) }).then((r) => r.json()).catch(() => null);
-        if (st?.ok) { setRows(st.rows); setReady(st.ready); setShouts(st.shouts); }
+        if (st?.ok) { setRows(st.rows); setReady(st.ready); setShouts(st.shouts); if (st.teams) setTeams(st.teams); }
       }
     })();
   }, [ok, clientId, canEdit]);
@@ -116,6 +118,7 @@ export default function ThriveOverview() {
                 <div><b>{cur ? show(cur.start) : "0"}</b><span>Sessions started</span></div>
                 <div><b>{cur ? show(cur.complete) : "0"}</b><span>Sessions finished</span></div>
                 <div><b>{shouts}</b><span>Shoutouts</span></div>
+                {teams && teams.teams > 0 && <div><b>{teams.teams}</b><span>Team challenges · {teams.people < 5 ? "under 5" : teams.people} people</span></div>}
                 {draft.wellhub && <div><b>{cur ? show(cur.wellhub) : "0"}</b><span>Wellhub taps</span></div>}
                 {draft.coach !== false && <div><b>{cur ? show(cur.coach) : "0"}</b><span>Coach taps</span></div>}
               </div>

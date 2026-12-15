@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlzaNav, AlzaTopbar, useGuard, useToast } from "@/components/ui";
 import {
-  BREATHS, BreathId, Cat, CAT_LABEL, cleanSettings, DEFAULT_VOICE, VOICES, EMPTY_SETTINGS, Experience, LIBRARY, Look, MOVE_CATS, Need, NEEDS, RESET_CATS, SCENES, SceneId, THEMES, ThriveSettings, themeFor,
+  BREATHS, BreathId, Cat, CAT_LABEL, cleanSettings, DEFAULT_VOICE, VOICES, EMPTY_SETTINGS, Experience, LIBRARY, Look, MOVE_CATS, Need, NEEDS, RESET_CATS, SCENES, SceneId, THEMES, DEFAULT_RUN_COACH, RunCoach, ThriveSettings, themeFor,
 } from "@/lib/thrive";
 import { useStore } from "@/lib/store";
 import { authHeader, LIVE } from "@/lib/supabase";
@@ -32,7 +32,7 @@ export default function ConsoleThrive() {
   const [cos, setCos] = useState<Co[]>([]);
   const [stats, setStats] = useState<Stat[]>([]);
   const [statsReady, setStatsReady] = useState(true);
-  const [tab, setTab] = useState<"library" | "schedule" | "scenes" | "coach" | "companies">("library");
+  const [tab, setTab] = useState<"library" | "schedule" | "scenes" | "run" | "coach" | "companies">("library");
   useEffect(() => { if (location.hash === "#coach") setTab("coach"); }, []);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -101,12 +101,12 @@ export default function ConsoleThrive() {
         <p className="small muted" style={{ marginTop: 6 }}>Move + Reset for employees: guided sessions, breathing, stretches, walks and calm sounds. Turn it on per company under Features. Employees open their company&apos;s link, no sign-in. Their favorites and history stay on their own device. Companies only ever see totals.</p>
 
         <div className="seg tva-seg" style={{ margin: "10px 0 14px" }} role="tablist">
-          {([["library", "Library"], ["schedule", "Voice, Daily Reset & themes"], ["scenes", "Scenes"], ["coach", "Thrive Financially"], ["companies", "Companies & counts"]] as const).map(([k, l]) => (
+          {([["library", "Library"], ["schedule", "Voice, Daily Reset & themes"], ["scenes", "Scenes"], ["run", "Running coach"], ["coach", "Thrive Financially"], ["companies", "Companies & counts"]] as const).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
 
-        {tab === "coach" ? <CoachCard toast={toast.show} /> : tab === "scenes" ? <ScenesCard scenes={set?.scenes ?? {}} onSaved={(sc) => set && setSet({ ...set, scenes: sc })} toast={toast.show} /> : !set ? <div className="card section small muted">Loading…</div> : tab === "library" ? (
+        {tab === "coach" ? <CoachCard toast={toast.show} /> : tab === "run" ? (set ? <RunCoachCard rc={set.runCoach ?? DEFAULT_RUN_COACH} onChange={(rc) => change({ ...set, runCoach: rc })} /> : <div className="card section small muted">Loading…</div>) : tab === "scenes" ? <ScenesCard scenes={set?.scenes ?? {}} onSaved={(sc) => set && setSet({ ...set, scenes: sc })} toast={toast.show} /> : !set ? <div className="card section small muted">Loading…</div> : tab === "library" ? (
           <div className="tva-lib">
             <div className="card section">
               <div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
@@ -507,6 +507,29 @@ function ScenesCard({ scenes, onSaved, toast }: { scenes: NonNullable<ThriveSett
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** Running tips on the 5K and half marathon goals. One tip shows per plan week, in order; the rest fold under it. */
+function RunCoachCard({ rc, onChange }: { rc: RunCoach; onChange: (rc: RunCoach) => void }) {
+  const [tipText, setTipText] = useState<string | null>(null);
+  const [vidText, setVidText] = useState<string | null>(null);
+  return (
+    <div className="card section">
+      <h2 style={{ margin: 0 }}>Running coach</h2>
+      <p className="small muted" style={{ margin: "4px 0 10px" }}>Shows on the 5K and half marathon goals at every level. Runners see one tip a week, in the order below, and can open the rest. Save at the top when you&apos;re done.</p>
+      <div className="two">
+        <label className="f">Name<input className="f" value={rc.name} maxLength={40} onChange={(e) => onChange({ ...rc, name: e.target.value })} /></label>
+        <label className="f">Title (optional)<input className="f" value={rc.line} maxLength={60} placeholder="e.g. Running coach, RRCA certified" onChange={(e) => onChange({ ...rc, line: e.target.value })} /></label>
+      </div>
+      <label className="f">Tips <span className="tiny muted">(one per line, up to 40)</span>
+        <textarea className="f" rows={12} value={tipText ?? rc.tips.join("\n")} onChange={(e) => { setTipText(e.target.value); onChange({ ...rc, tips: e.target.value.split("\n").map((t) => t.trim()).filter(Boolean).slice(0, 40) }); }} />
+      </label>
+      <label className="f">Videos <span className="tiny muted">(optional, up to 8: a YouTube link or the embed code, one per line)</span>
+        <textarea className="f" rows={3} value={vidText ?? rc.videos.map((id) => `https://youtu.be/${id}`).join("\n")} onChange={(e) => { setVidText(e.target.value); onChange({ ...rc, videos: cleanVideos(e.target.value) }); }} />
+      </label>
+      <p className="tiny muted" style={{ margin: "4px 0 0" }}>These tips carry the coach&apos;s name, so have them read the list before it goes out.</p>
     </div>
   );
 }

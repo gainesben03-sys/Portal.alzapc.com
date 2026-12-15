@@ -9,20 +9,21 @@ import {
   LIBRARY, libraryFor, Look, MOVE_CATS, MoveCat, Need, NEEDS, NOTE, RESET_CATS, ResetCat, SoundId, SOUNDS, Theme, themeFor,
 } from "@/lib/thrive";
 import { DEMO_ACCENT, DEMO_COMPANY, DEMO_SITE } from "@/lib/state";
-import { COACH_NOTE, PILLAR, SCENES, SceneId, ThriveCompanySettings, ThriveExtras } from "@/lib/thrive";
+import { COACH_NOTE, DEFAULT_RUN_COACH, PILLAR, RunCoach, SCENES, SceneId, ThriveCompanySettings, ThriveExtras } from "@/lib/thrive";
 import { cleanPartner, DEFAULT_PARTNER, PausePartner, PAUSE_SEED, published } from "@/lib/pause";
 import { DEMO_CELEBRATE, DEMO_SHOUTS } from "@/lib/shoutdemo";
 import { shortName } from "@/lib/recognition";
+import { cleanName, nameOk, newCode, newKey, type MyTeam, type TeamBoard, type TeamKind } from "@/lib/thriveteams";
 import { BADGES, dealQuest, LEN_LABEL, Mission, missionLine, Quest, QuestLen, QuestLog, streakOf, swapMission, Where } from "@/lib/thrivequest";
 import { LIVE } from "@/lib/supabase";
 import { sound, voice } from "./thrivesound";
-import { CHALLENGES, ChallengeDef, challengeById, challengeForRead, challengeGoogle, GoalDef, GOALS, goalById, goalGoogle, planDates, sessionAt, sessionsOf } from "@/lib/thrivegoals";
+import { CHALLENGES, ChallengeDef, challengeById, challengeForRead, challengeGoogle, GoalDef, goalById, goalGoogle, levelsOf, MAIN_GOALS, planDates, sessionAt, sessionsOf } from "@/lib/thrivegoals";
 
 type Company = { name: string; brand?: string; accent: string; logo: string | null };
-type Data = { company: Company; list: Experience[]; today: string; theme: Theme; featured: { from: string; id: string }[]; extras: ThriveExtras };
+type Data = { company: Company; list: Experience[]; today: string; theme: Theme; featured: { from: string; id: string }[]; extras: ThriveExtras; runCoach?: RunCoach };
 type Route =
   | { v: "home" } | { v: "move" } | { v: "reset" } | { v: "saved" } | { v: "sounds" } | { v: "challenge" } | { v: "money" } | { v: "together" } | { v: "quest" } | { v: "letgo" } | { v: "ripple" }
-  | { v: "need"; need: Need } | { v: "x"; id: string } | { v: "breathe"; pattern?: BreathId; min?: number } | { v: "goal"; id: string } | { v: "ch"; id: string };
+  | { v: "need"; need: Need } | { v: "x"; id: string } | { v: "breathe"; pattern?: BreathId; min?: number } | { v: "goal"; id: string } | { v: "ch"; id: string } | { v: "team"; code: string };
 
 const store = {
   get<T>(k: string, d: T): T { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : d; } catch { return d; } },
@@ -42,13 +43,15 @@ function parseHash(h: string): Route {
   if (m) return { v: "breathe", pattern: m[1] as BreathId, min: m[2] ? Number(m[2]) : undefined };
   m = /^need-(relax|energy|focus|stressed|move|break)$/.exec(x);
   if (m) return { v: "need", need: m[1] as Need };
+  m = /^team-([A-HJ-NP-Z2-9]{6})$/.exec(x);
+  if (m) return { v: "team", code: m[1] };
   m = /^(goal|ch)-([a-z0-9-]+)$/.exec(x);
   if (m) return { v: m[1] as "goal" | "ch", id: m[2] };
   m = /^x-([a-z0-9-]+)$/.exec(x);
   if (m) return { v: "x", id: m[1] };
   return { v: "home" };
 }
-const hashOf = (r: Route) => r.v === "home" ? "" : r.v === "need" ? `need-${r.need}` : r.v === "x" ? `x-${r.id}` : r.v === "goal" || r.v === "ch" ? `${r.v}-${r.id}` : r.v === "breathe" ? (r.pattern ? `breathe-${r.pattern}${r.min ? `-${r.min}` : ""}` : "breathe") : r.v;
+const hashOf = (r: Route) => r.v === "home" ? "" : r.v === "need" ? `need-${r.need}` : r.v === "x" ? `x-${r.id}` : r.v === "goal" || r.v === "ch" ? `${r.v}-${r.id}` : r.v === "team" ? `team-${r.code}` : r.v === "breathe" ? (r.pattern ? `breathe-${r.pattern}${r.min ? `-${r.min}` : ""}` : "breathe") : r.v;
 
 // ---------------- scenes: original, drawn in CSS and SVG ----------------
 
@@ -124,6 +127,10 @@ export function ThriveView({ token }: { token: string }) {
   const [favs, setFavs] = useState<string[]>([]);
   const [recent, setRecent] = useState<string[]>([]);
 
+  const team = useCallback(async (body: Record<string, unknown>): Promise<TeamRes> => {
+    if (demo) return demoTeam(body);
+    try { const r = await fetch(`/api/thrive/${encodeURIComponent(token)}/team`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); return (await r.json()) as TeamRes; } catch { return { ok: false }; }
+  }, [demo, token]);
   const ping = useCallback((event: "visit" | "start" | "complete", item = "home") => {
     if (demo) return;
     fetch(`/api/thrive/${encodeURIComponent(token)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ event, item }), keepalive: true }).catch(() => {});
@@ -134,11 +141,11 @@ export function ThriveView({ token }: { token: string }) {
     setRecent(store.get(k("recent"), [] as string[]));
     const today = localToday();
     if (demo) {
-      setData({ company: { name: DEMO_COMPANY, accent: DEMO_ACCENT, logo: null }, list: libraryFor(EMPTY_SETTINGS, null, today), today, theme: themeFor(EMPTY_SETTINGS, Number(today.slice(5, 7))), featured: [], extras: demoExtras() });
+      setData({ company: { name: DEMO_COMPANY, accent: DEMO_ACCENT, logo: null }, list: libraryFor(EMPTY_SETTINGS, null, today), today, theme: themeFor(EMPTY_SETTINGS, Number(today.slice(5, 7))), featured: [], extras: demoExtras(), runCoach: DEFAULT_RUN_COACH });
     } else {
       fetch(`/api/thrive/${encodeURIComponent(token)}`)
         .then((r) => r.json())
-        .then((j) => (j.ok ? setData({ company: j.company, list: j.list, today: j.today, theme: j.theme, featured: j.featured ?? [], extras: j.extras ?? { co: {} } }) : setMissing(j.reason === "off" ? "off" : "bad")))
+        .then((j) => (j.ok ? setData({ company: j.company, list: j.list, today: j.today, theme: j.theme, featured: j.featured ?? [], extras: j.extras ?? { co: {} }, runCoach: j.runCoach }) : setMissing(j.reason === "off" ? "off" : "bad")))
         .catch(() => setMissing("bad"));
       ping("visit");
     }
@@ -171,7 +178,7 @@ export function ThriveView({ token }: { token: string }) {
   if (!data) return <Shell><div style={{ minHeight: 500 }} /></Shell>;
 
   const byId = (id: string) => data.list.find((e) => e.id === id);
-  const ctx: Ctx = { data, go, start, favs, toggleFav, recent, byId, k, ping };
+  const ctx: Ctx = { data, go, start, favs, toggleFav, recent, byId, k, ping, team };
   const r = route;
   return (
     <Shell company={data.company} route={r} go={go}>
@@ -189,6 +196,7 @@ export function ThriveView({ token }: { token: string }) {
       {r.v === "saved" && <Saved c={ctx} />}
       {r.v === "goal" && <GoalPage key={r.id} c={ctx} id={r.id} />}
       {r.v === "ch" && <ChPage key={r.id} c={ctx} id={r.id} />}
+      {r.v === "team" && <TeamPage key={r.code} c={ctx} code={r.code} />}
       {r.v === "sounds" && <Sounds />}
       {r.v === "challenge" && <ChallengePage c={ctx} />}
       {r.v === "breathe" && <Breathe key={`${r.pattern}-${r.min}`} initial={r.pattern} initialMin={r.min} onDone={() => r.pattern && ping("complete", byPattern(data.list, r.pattern))} onClose={() => history.length > 1 ? history.back() : go({ v: "reset" })} />}
@@ -206,6 +214,7 @@ const byPattern = (list: Experience[], p: BreathId) => list.find((e) => e.breath
 type Ctx = {
   data: Data; go: (r: Route) => void; start: (e: Experience) => void; favs: string[]; toggleFav: (id: string) => void; recent: string[];
   byId: (id: string) => Experience | undefined; k: (x: string) => string; ping: (e: "visit" | "start" | "complete", item?: string) => void;
+  team: (body: Record<string, unknown>) => Promise<TeamRes>;
 };
 
 function Shell({ company, route, go, children }: { company?: Company; route?: Route; go?: (r: Route) => void; children: React.ReactNode }) {
@@ -215,7 +224,7 @@ function Shell({ company, route, go, children }: { company?: Company; route?: Ro
     { r: { v: "money" }, label: PILLAR.money.short, full: PILLAR.money.name },
     { r: { v: "together" }, label: PILLAR.together.short, full: PILLAR.together.name },
   ];
-  const on = (t: Route) => route?.v === t.v || (t.v === "reset" && (route?.v === "move" || route?.v === "breathe" || route?.v === "sounds" || route?.v === "quest" || route?.v === "letgo" || route?.v === "ripple" || route?.v === "goal" || route?.v === "ch")) || (t.v === "home" && (route?.v === "need" || route?.v === "challenge" || route?.v === "saved"));
+  const on = (t: Route) => route?.v === t.v || (t.v === "reset" && (route?.v === "move" || route?.v === "breathe" || route?.v === "sounds" || route?.v === "quest" || route?.v === "letgo" || route?.v === "ripple" || route?.v === "goal" || route?.v === "ch" || route?.v === "team")) || (t.v === "home" && (route?.v === "need" || route?.v === "challenge" || route?.v === "saved"));
   return (
     <div className="tv" style={company ? { ["--th-co" as string]: company.accent } : undefined}>
       <header className="tv-top">
@@ -510,14 +519,14 @@ function recommend(c: Ctx): Experience[] {
 // ---------------- Thrive Financially ----------------
 
 /** Short videos from the financial coach. Thumbnails only until someone taps, so nothing loads from YouTube on its own. */
-function CoachVideos({ c, coach }: { c: Ctx; coach: NonNullable<ThriveExtras["coach"]> }) {
+function CoachVideos({ c, coach, line, title }: { c: Ctx; coach: NonNullable<ThriveExtras["coach"]>; line?: string; title?: string }) {
   const vids = coach.videos ?? [];
   const [on, setOn] = useState<string | null>(null);
   const who = coach.name || "your coach";
   const open = (id: string) => { sound.stop(); setOn(id); c.ping("start", "coach"); };
   return (
     <section className="tv-row tv-tips">
-      <div className="tv-row-h"><div><h2>Tips from {who}</h2><p>A few minutes each. Saving, investing, debt and the questions people actually ask.</p></div></div>
+      <div className="tv-row-h"><div><h2>{title ?? `Tips from ${who}`}</h2><p>{line ?? "A few minutes each. Saving, investing, debt and the questions people actually ask."}</p></div></div>
       {on && (
         <div className="tv-vid-player">
           <iframe src={`https://www.youtube-nocookie.com/embed/${on}?autoplay=1&rel=0&modestbranding=1&playsinline=1`} title={`Tip from ${who}`} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen />
@@ -1722,10 +1731,22 @@ function useGoals(c: Ctx) {
   const goal = store.get<GoalState | null>(c.k("goal"), null);
   const chs = store.get<Record<string, ChState>>(c.k("ch"), {});
   const save = (key: string, v: unknown) => { store.set(c.k(key), v); dispatchEvent(new Event(GOALS_EVT)); };
+  const teams = store.get<MyTeam[]>(c.k("teams"), []);
   return {
-    goal, chs,
-    setGoal: (g: GoalState | null) => save("goal", g),
-    setCh: (id: string, s: ChState | null) => { const n = { ...chs }; if (s) n[id] = s; else delete n[id]; save("ch", n); },
+    goal, chs, teams,
+    setGoal: (g: GoalState | null) => {
+      save("goal", g);
+      // tell any team this goal belongs to (progress count only)
+      const def = g ? goalById(g.id) : undefined;
+      if (g && def) for (const t of teams.filter((t) => t.kind === "goal" && t.ref === (def.variantOf ?? def.id)))
+        void c.team({ action: "progress", code: t.code, mid: t.mid, key: t.key, ref: g.id, done: g.done.length });
+    },
+    setCh: (id: string, s: ChState | null) => {
+      const n = { ...chs }; if (s) n[id] = s; else delete n[id]; save("ch", n);
+      const def = challengeById(id);
+      if (s && def) for (const t of teams.filter((t) => t.kind === "ch" && t.ref === id)) void c.team({ action: "progress", code: t.code, mid: t.mid, key: t.key, done: chDayCount(def, s) });
+    },
+    setTeams: (list: MyTeam[]) => save("teams", list),
   };
 }
 const chDayCount = (def: ChallengeDef, s: ChState) => Object.values(s.log).filter((n) => n >= def.units).length;
@@ -1751,17 +1772,18 @@ const icsHref = (q: Record<string, string>) => `/api/thrive/ics?${new URLSearchP
 
 /** The compact block on Move (and on Home when something is running). */
 function GoalsBlock({ c, home }: { c: Ctx; home?: boolean }) {
-  const { goal, chs } = useGoals(c);
+  const { goal, chs, teams } = useGoals(c);
   const active = Object.entries(chs).filter(([id, s]) => !s.finished && challengeById(id));
   const g = goal && !goal.finished ? goalById(goal.id) : undefined;
-  if (home && !g && !active.length) return null;
+  if (home && !g && !active.length && !teams.length) return null;
   return (
     <section className="tv-goals" aria-label="Goals and challenges">
-      {(g || active.length > 0) && (
+      {(g || active.length > 0 || teams.length > 0) && (
         <div className="tv-goal-now">
           {home && <h2 className="tv-goals-h">Your goals today</h2>}
           {g && goal && <GoalMini c={c} g={g} s={goal} />}
           {active.map(([id, s]) => <ChMini key={id} c={c} def={challengeById(id)!} s={s} />)}
+          {teams.length > 0 && <div className="tv-cstrip">{teams.map((t) => <button key={t.code} className="tv-cchip on" onClick={() => c.go({ v: "team", code: t.code })}><span className="tv-cchip-i" aria-hidden="true">{I.heart(true)}</span><span>{t.name}</span></button>)}</div>}
         </div>
       )}
       {!home && (
@@ -1769,9 +1791,9 @@ function GoalsBlock({ c, home }: { c: Ctx; home?: boolean }) {
           <div className="tv-goals-row">
             <div className="tv-goals-h2"><h2>Set a big goal</h2><span>A plan, check-ins and calendar reminders</span></div>
             <div className="tv-gstrip">
-              {GOALS.map((x) => (
-                <button key={x.id} className="tv-gcard" style={{ background: `linear-gradient(140deg, ${x.grad[0]}, ${x.grad[1]})` }} onClick={() => c.go({ v: "goal", id: x.id })}>
-                  <b>{x.card}</b><span>{x.sub}</span>
+              {MAIN_GOALS().map((x) => (
+                <button key={x.id} className="tv-gcard" style={{ background: `linear-gradient(140deg, ${x.grad[0]}, ${x.grad[1]})` }} onClick={() => c.go({ v: "goal", id: goal && !goal.finished && levelsOf(x).some((l) => l.id === goal.id) ? goal.id : x.id })}>
+                  <b>{x.pick?.card ?? x.card}</b><span>{x.pick?.sub ?? x.sub}</span>
                 </button>
               ))}
             </div>
@@ -1863,7 +1885,30 @@ function GoalPage({ c, id }: { c: Ctx; id: string }) {
   const per = g.total ? 7 : g.perWeek;
   const weeks = Array.from({ length: Math.ceil(total / per) }, (_, w) => Array.from({ length: per }, (_, k) => w * per + k).filter((i) => i < total));
   const begin = () => { sound.unlock(); setGoal({ id: g.id, start, days: daily ? [0, 1, 2, 3, 4, 5, 6] : days, time, done: [] }); c.ping("start", `goal-${g.id}`); setSwap(false); };
-  const other = goal && goal.id !== id && !goal.finished ? goalById(goal.id) : undefined;
+  const levels = levelsOf(g);
+  const other = goal && goal.id !== id && !goal.finished && !levels.some((l) => l.id === goal.id) ? goalById(goal.id) : undefined;
+  const sibling = goal && goal.id !== id && !goal.finished && levels.some((l) => l.id === goal.id) ? goalById(goal.id) : undefined;
+  /** Change level without losing progress: keep the number of sessions done. */
+  const switchTo = (to: GoalDef) => {
+    if (s) {
+      const n = Math.min(s.done.length, sessionsOf(to) - 1);
+      setGoal({ ...s, id: to.id, days: to.perWeek === 7 ? [0, 1, 2, 3, 4, 5, 6] : s.days.length === to.perWeek ? s.days : to.days, done: Array.from({ length: n }, (_, i) => i) });
+    }
+    c.go({ v: "goal", id: to.id });
+  };
+  const levelPick = levels.length > 1 && (
+    <div className="tv-gcard-box">
+      <b>{s ? "Your level" : "Where are you starting?"}</b>
+      <div className="tv-levels" role="radiogroup" aria-label="Level">
+        {levels.map((l) => (
+          <button key={l.id} role="radio" aria-checked={l.id === g.id} className={l.id === g.id ? "on" : ""} onClick={() => l.id !== g.id && (s ? switchTo(l) : c.go({ v: "goal", id: l.id }))}>
+            <b>{l.level}</b><span>{l.levelLine}</span>
+          </button>
+        ))}
+      </div>
+      {s && <p className="tv-small" style={{ margin: 0 }}>Switching keeps the sessions you&apos;ve done.</p>}
+    </div>
+  );
   return (
     <>
       <div className="tv-ghero" style={{ background: `linear-gradient(140deg, ${g.grad[0]}, ${g.grad[1]})` }}>
@@ -1886,7 +1931,9 @@ function GoalPage({ c, id }: { c: Ctx; id: string }) {
             />
           </div>
         )}
-        {!s && (
+        {levelPick}
+        {sibling && !s && <p className="tv-small">You&apos;re on the <b>{sibling.level}</b> level. <button className="tv-link" onClick={() => c.go({ v: "goal", id: sibling.id })}>Back to my plan</button></p>}
+        {!s && !sibling && (
           <div className="tv-gcard-box">
             {other && !swap ? (
               <><p className="tv-small">You&apos;re working on <b>{other.card}</b>. One big goal at a time keeps it doable.</p><button className="tv-btn" onClick={() => setSwap(true)}>Switch to this goal</button></>
@@ -1907,6 +1954,8 @@ function GoalPage({ c, id }: { c: Ctx; id: string }) {
             )}
           </div>
         )}
+        {g.running && <RunTips c={c} week={s ? sessionAt(g, next).week : 0} />}
+        <TeamBox c={c} kind="goal" refId={g.id} started={!!s && !s.finished} done={s?.done.length ?? 0} ends={dates[dates.length - 1] ?? ""} />
         <details className="tv-gplan" open={!s}>
           <summary><b>The plan</b><span>{total} sessions</span></summary>
           {weeks.map((list, w) => (
@@ -2003,6 +2052,7 @@ function ChPage({ c, id }: { c: Ctx; id: string }) {
             </div>
           </>
         )}
+        <TeamBox c={c} kind="ch" refId={def.id} started={!!s && !s.finished} done={daysDone} ends={s ? (() => { const d = new Date(`${s.start}T12:00:00`); d.setDate(d.getDate() + def.days - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })() : ""} />
         {def.remind && def.remind.length > 0 && (
           <div className="tv-gcard-box">
             <b>Remind me</b>
@@ -2020,5 +2070,249 @@ function ChPage({ c, id }: { c: Ctx; id: string }) {
         {!s?.finished && <div className="tv-goals-row"><div className="tv-goals-h2"><h2>More challenges</h2></div><div className="tv-cstrip">{CHALLENGES.filter((x) => x.id !== def.id && x.kind === def.kind).map((x) => <button key={x.id} className="tv-cchip" onClick={() => c.go({ v: "ch", id: x.id })}><span className="tv-cchip-i" aria-hidden="true">{x.icon}</span><span>{x.title}</span></button>)}</div></div>}
       </div>
     </>
+  );
+}
+
+
+// ================= Team challenges: coworkers doing a goal or challenge together, by invite link =================
+// Opt-in. People pick the name the team sees. The board shows progress counts and high-fives, never health details.
+
+type TeamRes = { ok: boolean; reason?: string; board?: TeamBoard; mid?: string; key?: string };
+const headOf = (kind: TeamKind, ref: string) => (kind === "goal" ? goalById(ref)?.variantOf ?? ref : ref);
+const teamTitle = (kind: TeamKind, ref: string) => (kind === "goal" ? (() => { const g = goalById(headOf("goal", ref)); return g?.pick?.card ?? g?.card ?? "Goal"; })() : challengeById(ref)?.title ?? "Challenge");
+
+// the demo: nothing is shared, so the crew is made up and lives in this browser
+const DEMO_TEAMS = "thrive-demo-boards"; // not thrive:demo:teams, which is the demo's own team list
+const DEMO_CREW = ["Maya R.", "Luis M.", "Priya S.", "Sam P."];
+function demoTeam(b: Record<string, unknown>): TeamRes {
+  type R = TeamBoard & { keys: Record<string, string> };
+  const all = store.get<Record<string, R>>(DEMO_TEAMS, {});
+  const put = (r: R) => { all[r.code] = r; store.set(DEMO_TEAMS, all); };
+  const pub = (r: R, mid?: string): TeamBoard => { const { keys: _k, ...rest } = r; return { ...rest, members: [...r.members].sort((a, x) => a.name.localeCompare(x.name)), you: mid && r.members.some((m) => m.mid === mid) ? mid : undefined }; };
+  const now = new Date().toISOString();
+  const totalOf = (kind: TeamKind, ref: string) => (kind === "ch" ? challengeById(ref)?.days ?? 7 : (() => { const g = goalById(ref); return g ? sessionsOf(g) : 27; })());
+  if (b.action === "create") {
+    const kind = b.kind === "ch" ? "ch" : "goal";
+    const ref = String(b.ref ?? "");
+    const head = headOf(kind, ref);
+    const code = newCode(), mid = newKey().slice(0, 10), key = newKey();
+    const total = totalOf(kind, ref);
+    const lv = kind === "goal" ? levelsOf(goalById(head)!) : [];
+    const crew = DEMO_CREW.slice(0, 3).map((name, i) => { const l = lv.length > 1 ? lv[i % lv.length] : undefined; const t = l ? sessionsOf(l) : total; return { mid: `demo${i}`, name, ref: l?.id ?? ref, level: l?.level, done: Math.round(t * [0.35, 0.2, 0.5][i]), total: t, joined: now }; });
+    const me = { mid, name: cleanName(b.display), ref, level: kind === "goal" && lv.length > 1 ? goalById(ref)?.level : undefined, done: Number(b.done) || 0, total, joined: now };
+    const r: R = { code, kind, ref: head, name: String(b.name ?? ""), ends: String(b.ends ?? ""), members: [me, ...crew], fives: [{ from: "demo1", to: mid, at: now }], feed: [{ at: now, t: "five", who: crew[1].name, to: me.name }, ...crew.map((x) => ({ at: now, t: "join" as const, who: x.name })), { at: now, t: "join", who: me.name }], keys: { [mid]: key } };
+    put(r);
+    return { ok: true, mid, key, board: pub(r, mid) };
+  }
+  const r = all[String(b.code ?? "")];
+  if (!r) return { ok: false, reason: "not_found" };
+  const mid = String(b.mid ?? "");
+  const mine = r.keys[mid] && r.keys[mid] === b.key ? r.members.find((m) => m.mid === mid) : undefined;
+  if (b.action === "get") return { ok: true, board: pub(r, mine?.mid) };
+  if (b.action === "join") {
+    const nm = newKey().slice(0, 10), key = newKey();
+    const ref = String(b.ref ?? r.ref);
+    r.members.push({ mid: nm, name: cleanName(b.display), ref, level: r.kind === "goal" ? goalById(ref)?.level : undefined, done: Number(b.done) || 0, total: totalOf(r.kind, ref), joined: now });
+    r.keys[nm] = key; r.feed.unshift({ at: now, t: "join", who: cleanName(b.display) }); put(r);
+    return { ok: true, mid: nm, key, board: pub(r, nm) };
+  }
+  if (!mine) return { ok: false, reason: "not_member" };
+  if (b.action === "progress") { const ref = String(b.ref ?? mine.ref); Object.assign(mine, { ref, done: Number(b.done) || 0, total: totalOf(r.kind, ref), level: r.kind === "goal" ? goalById(ref)?.level : undefined }); put(r); return { ok: true, board: pub(r, mid) }; }
+  if (b.action === "five") { const to = r.members.find((m) => m.mid === b.to); if (to && !r.fives.some((f) => f.from === mid && f.to === to.mid)) { r.fives.push({ from: mid, to: to.mid, at: now }); r.feed.unshift({ at: now, t: "five", who: mine.name, to: to.name }); } put(r); return { ok: true, board: pub(r, mid) }; }
+  if (b.action === "leave") { r.members = r.members.filter((m) => m.mid !== mid); delete all[r.code]; if (r.members.some((m) => r.keys[m.mid])) put(r); else store.set(DEMO_TEAMS, all); return { ok: true }; }
+  return { ok: false };
+}
+
+/** On a goal or challenge page: the teams it's part of, and a way to start one. */
+function TeamBox({ c, kind, refId, started, done, ends }: { c: Ctx; kind: TeamKind; refId: string; started: boolean; done: number; ends: string }) {
+  const { teams, setTeams } = useGoals(c);
+  const head = headOf(kind, refId);
+  const mine = teams.filter((t) => t.kind === kind && t.ref === head);
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(`${teamTitle(kind, refId)} crew`);
+  const [who, setWho] = useState(() => store.get<string>(c.k("myname"), ""));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const create = async () => {
+    const display = cleanName(who);
+    if (!nameOk(display)) return setErr("Add the name your team will see, like Ben G.");
+    setBusy(true); setErr("");
+    const r = await c.team({ action: "create", kind, ref: refId, name, display, done, ends });
+    setBusy(false);
+    if (!r.ok || !r.board || !r.mid || !r.key) return setErr(r.reason === "demo" ? "Team challenges work on your company's Thrive link." : "That didn't work. Try again.");
+    store.set(c.k("myname"), display);
+    setTeams([...teams, { code: r.board.code, mid: r.mid, key: r.key, kind, ref: head, name: r.board.name }]);
+    c.ping("start", `team-${head}`);
+    c.go({ v: "team", code: r.board.code });
+  };
+  if (!started && !mine.length) return null;
+  return (
+    <div className="tv-gcard-box tv-teambox">
+      {mine.map((t) => <button key={t.code} className="tv-teamrow" onClick={() => c.go({ v: "team", code: t.code })}><span className="tv-team-i" aria-hidden="true">{I.heart(true)}</span><span><b>{t.name}</b><span>Your team challenge</span></span><span aria-hidden="true">→</span></button>)}
+      {started && !open && <button className="tv-btn ghost" onClick={() => setOpen(true)}>{mine.length ? "Start another team challenge" : "Make it a team challenge"}</button>}
+      {open && (
+        <div className="tv-teamform">
+          <b>Challenge your coworkers</b>
+          <label><span className="tv-glabel">Name your challenge</span><input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} /></label>
+          <label><span className="tv-glabel">What your team sees for you</span><input value={who} maxLength={24} placeholder="First name and initial" onChange={(e) => setWho(e.target.value)} /></label>
+          <p className="tv-small" style={{ margin: 0 }}>You&apos;ll get a link to share. Only people with it can see the team: names you each choose, progress and high-fives. Nothing else.</p>
+          {err && <p className="tv-small" style={{ margin: 0, color: "#c2362b" }}>{err}</p>}
+          <div className="tv-after"><button className="tv-btn" disabled={busy || !name.trim()} onClick={() => void create()}>{busy ? "Starting…" : "Start the challenge"}</button><button className="tv-link" onClick={() => setOpen(false)}>Cancel</button></div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TeamPage({ c, code }: { c: Ctx; code: string }) {
+  const { teams, setTeams, goal, setGoal, chs, setCh } = useGoals(c);
+  const mine = teams.find((t) => t.code === code);
+  const [b, setB] = useState<TeamBoard | null>(null);
+  const [state, setState] = useState<"loading" | "ok" | "missing">("loading");
+  const [who, setWho] = useState(() => store.get<string>(c.k("myname"), ""));
+  const [lvl, setLvl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [leave, setLeave] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void c.team({ action: "get", code, mid: mine?.mid, key: mine?.key }).then((r) => {
+      if (!live) return;
+      if (r.ok && r.board) { setB(r.board); setState("ok"); } else setState("missing");
+    });
+    return () => { live = false; };
+  }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (state === "loading") return <div className="tv-empty">Loading your team…</div>;
+  if (state === "missing" || !b) return <div className="tv-empty">This team challenge has ended or the link isn&apos;t right. <button className="tv-link" onClick={() => c.go({ v: "move" })}>Back to Move</button></div>;
+  const you = b.you;
+  const kind = b.kind;
+  const head = kind === "goal" ? goalById(b.ref) : undefined;
+  const ch = kind === "ch" ? challengeById(b.ref) : undefined;
+  const levels = head ? levelsOf(head) : [];
+  const total = b.members.reduce((a, m) => a + m.total, 0);
+  const done = b.members.reduce((a, m) => a + Math.min(m.done, m.total), 0);
+  const url = typeof location !== "undefined" ? `${location.origin}${location.pathname}#team-${b.code}` : "";
+  const share = async () => {
+    const text = `Join my Thrive challenge, ${b.name}: ${url}`;
+    try { if (navigator.share) { await navigator.share({ title: b.name, text, url }); return; } } catch { return; }
+    try { await navigator.clipboard.writeText(url); setMsg("Link copied. Send it in Slack, Teams or a text."); } catch { setMsg(url); }
+  };
+  const join = async () => {
+    const display = cleanName(who);
+    if (!nameOk(display)) return setMsg("Add the name your team will see, like Ben G.");
+    setBusy(true); setMsg("");
+    // start (or keep) the goal or challenge on this phone, then join with your progress
+    let ref = b.ref, n = 0;
+    if (head) {
+      const pick = goalById(lvl) ?? (goal && levelsOf(head).some((l) => l.id === goal.id) ? goalById(goal.id) : head)!;
+      ref = pick.id;
+      if (goal && goal.id === pick.id && !goal.finished) n = goal.done.length;
+      else setGoal({ id: pick.id, start: localToday(), days: pick.perWeek === 7 ? [0, 1, 2, 3, 4, 5, 6] : pick.days, time: pick.time, done: [] });
+    } else if (ch) {
+      const cur = chs[ch.id];
+      if (cur && !cur.finished) n = chDayCount(ch, cur); else setCh(ch.id, { start: localToday(), log: {} });
+    }
+    const r = await c.team({ action: "join", code, display, ref, done: n });
+    setBusy(false);
+    if (!r.ok || !r.board || !r.mid || !r.key) return setMsg(r.reason === "full" ? "This team is full." : "That didn't work. Try again.");
+    store.set(c.k("myname"), display);
+    setTeams([...teams.filter((t) => t.code !== code), { code, mid: r.mid, key: r.key, kind, ref: b.ref, name: b.name }]);
+    c.ping("start", `team-${b.ref}`);
+    setB(r.board);
+    sound.unlock(); sound.chime();
+  };
+  const five = async (to: string) => {
+    if (!mine) return;
+    setB({ ...b, fives: [...b.fives, { from: mine.mid, to, at: new Date().toISOString() }] });
+    sound.unlock(); sound.chime();
+    const r = await c.team({ action: "five", code, mid: mine.mid, key: mine.key, to });
+    if (r.ok && r.board) setB(r.board);
+  };
+  const quit = async () => {
+    if (!mine) return;
+    await c.team({ action: "leave", code, mid: mine.mid, key: mine.key });
+    setTeams(teams.filter((t) => t.code !== code));
+    c.go(head ? { v: "goal", id: goal && levelsOf(head).some((l) => l.id === goal.id) ? goal.id : head.id } : ch ? { v: "ch", id: ch.id } : { v: "move" });
+  };
+  const ended = localToday() > b.ends;
+  const dot = (n?: string) => (n?.endsWith(".") ? "" : ".");
+  const feedLine = (e: TeamBoard["feed"][number]) => e.t === "join" ? <><b>{e.who}</b> joined.</> : e.t === "five" ? <><b>{e.who}</b> high-fived <b>{e.to}</b>{dot(e.to)}</> : e.t === "half" ? <><b>{e.who}</b> is halfway there.</> : e.t === "done" ? <><b>{e.who}</b> finished!</> : null;
+  const COLORS = ["#17505d", "#b07a35", "#7c69b0", "#1f6f8b", "#3f6b3a", "#8a3b2e"];
+  return (
+    <>
+      <div className="tv-ghero team">
+        <span className="tv-eyebrow">Team challenge · {teamTitle(kind, b.ref)} · {b.members.length} {b.members.length === 1 ? "person" : "people"}{b.ends ? ` · ${ended ? "ended" : "ends"} ${prettyDate(b.ends)}` : ""}</span>
+        <h1>{b.name}</h1>
+        {!you && <p>You&apos;re invited. Everyone does it their own way{levels.length > 1 ? " and picks their own level" : ""}. You finish together.</p>}
+      </div>
+      <div className="tv-detail tv-gbody">
+        {!you ? (
+          <div className="tv-gcard-box">
+            <b>Join the team</b>
+            <label><span className="tv-glabel">What your team sees for you</span><input className="tv-ch-note" value={who} maxLength={24} placeholder="First name and initial" onChange={(e) => setWho(e.target.value)} /></label>
+            {levels.length > 1 && (
+              <div className="tv-levels" role="radiogroup" aria-label="Your level">
+                {levels.map((l) => { const on = (lvl || (goal && levels.some((x) => x.id === goal.id) ? goal!.id : head!.id)) === l.id; return <button key={l.id} role="radio" aria-checked={on} className={on ? "on" : ""} onClick={() => setLvl(l.id)}><b>{l.level}</b><span>{l.levelLine}</span></button>; })}
+              </div>
+            )}
+            <p className="tv-small" style={{ margin: 0 }}>The team sees your name, your progress and high-fives. Nothing else, and not your employer. Leave any time.</p>
+            {msg && <p className="tv-small" style={{ margin: 0, color: "#c2362b" }}>{msg}</p>}
+            <button className="tv-btn big" disabled={busy} onClick={() => void join()}>{busy ? "Joining…" : "Join the challenge"}</button>
+          </div>
+        ) : (
+          <div className="tv-gcard-box">
+            <div className="tv-ch-top"><span>{kind === "goal" ? "Sessions done together" : "Days done together"}</span><b className="tv-team-tot">{done} of {total}</b></div>
+            <div className="tv-gprog dark"><i style={{ width: `${total ? (done / total) * 100 : 0}%` }} /></div>
+            <button className="tv-btn ghost" onClick={() => void share()}>Invite coworkers</button>
+            {msg && <p className="tv-small" style={{ margin: 0 }}>{msg}</p>}
+          </div>
+        )}
+        <div className="tv-gcard-box">
+          <b>The crew</b>
+          {b.members.map((m, i) => {
+            const me = m.mid === you;
+            const gave = !!you && b.fives.some((f) => f.from === you && f.to === m.mid);
+            const got = b.fives.filter((f) => f.to === m.mid).length;
+            return (
+              <div key={m.mid} className="tv-crew">
+                <span className="tv-crew-av" style={{ background: COLORS[i % COLORS.length] }} aria-hidden="true">{m.name.slice(0, 1).toUpperCase()}</span>
+                <div>
+                  <b>{m.name}</b> <span className="tv-small">{m.level ? `· ${m.level} ` : ""}· {Math.min(m.done, m.total)} of {m.total}{got ? ` · ${got} high-five${got === 1 ? "" : "s"}` : ""}</span>
+                  <div className="tv-crew-bar"><i style={{ width: `${(Math.min(m.done, m.total) / Math.max(1, m.total)) * 100}%` }} /></div>
+                </div>
+                {me ? <span className="tv-small">You</span> : you ? <button className={`tv-five ${gave ? "on" : ""}`} disabled={gave} onClick={() => void five(m.mid)}>{gave ? "High-fived" : "High-five"}</button> : <span />}
+              </div>
+            );
+          })}
+        </div>
+        {you && b.feed.length > 0 && (
+          <div className="tv-gcard-box"><b>Lately</b><div className="tv-feed">{b.feed.slice(0, 6).map((e, i) => <div key={i}>{feedLine(e)}</div>)}</div></div>
+        )}
+        {you && (head || ch) && <button className="tv-btn ghost" onClick={() => c.go(head ? { v: "goal", id: goal && levelsOf(head).some((l) => l.id === goal.id) ? goal.id : head.id } : { v: "ch", id: ch!.id })}>Open my plan</button>}
+        {you && <p className="tv-small">{leave ? <>Leave the team? Your name and progress come off the board. <button className="tv-link" onClick={() => void quit()}>Yes, leave</button> · <button className="tv-link" onClick={() => setLeave(false)}>Stay</button></> : <button className="tv-link" onClick={() => setLeave(true)}>Leave the challenge</button>}</p>}
+        <p className="tv-note">Team boards close 30 days after they end. Your employer only sees totals, like how many team challenges are running.</p>
+      </div>
+    </>
+  );
+}
+
+
+/** Running tips on the 5K and half marathon goals: one for this week, the rest folded, plus the coach's videos. */
+function RunTips({ c, week }: { c: Ctx; week: number }) {
+  const rc = c.data.runCoach ?? DEFAULT_RUN_COACH;
+  if (!rc.tips.length) return null;
+  const tip = rc.tips[week % rc.tips.length];
+  const rest = rc.tips.filter((t) => t !== tip);
+  return (
+    <div className="tv-gcard-box tv-runtip">
+      <div className="tv-runtip-h">
+        <span className="tv-runtip-av" aria-hidden="true">{rc.name.replace(/^coach\s+/i, "").slice(0, 1).toUpperCase()}</span>
+        <span><b>{rc.name}</b>{rc.line && <span>{rc.line}</span>}</span>
+      </div>
+      <span className="tv-eyebrow dark">Tip for this week</span>
+      <p className="tv-gnext">{tip}</p>
+      {rest.length > 0 && <details className="tv-transcript"><summary>More tips from {rc.name.replace(/^coach\s+/i, "")}</summary>{rest.map((t) => <p key={t}>{t}</p>)}</details>}
+      {rc.videos.length > 0 && <CoachVideos c={c} coach={{ name: rc.name, firm: "", url: "", videos: rc.videos }} title={`Watch ${rc.name}`} line="Short videos on form, pacing and staying injury-free." />}
+    </div>
   );
 }

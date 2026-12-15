@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { cleanSettings, isSceneId } from "@/lib/thrive";
 import { readThrive, thriveStats, thriveUrl, writeThrive } from "@/lib/thriveserver";
+import { teamTotals } from "@/lib/thriveteamserver";
 import { admin, caller, SERVER_LIVE, siteUrl } from "@/lib/server";
 
 export async function POST(req: Request) {
@@ -28,7 +29,8 @@ export async function POST(req: Request) {
     const { count } = await db.from("shoutouts").select("id", { count: "exact", head: true }).eq("client_id", id).eq("data->>status", "live").gte("created_at", new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString());
     const mask = (n: number) => (n < 5 ? -1 : n);
     const rows = st.rows.filter((r) => r.clientId === id).slice(0, 3).map((r) => ({ month: r.month, visit: mask(r.visit), start: mask(r.start), complete: mask(r.complete), wellhub: mask(r.wellhub), coach: mask(r.coach) }));
-    return NextResponse.json({ ok: true, ready: st.ready, rows, shouts: count ?? 0, url: thriveUrl(id, base) });
+    const teams = await teamTotals(db, id).catch(() => null); // until 029 is run, there's no table: no totals
+    return NextResponse.json({ ok: true, ready: st.ready, rows, shouts: count ?? 0, teams, url: thriveUrl(id, base) });
   }
   if (!me.advisor) return NextResponse.json({ ok: false, reason: "forbidden" }, { status: 403 });
 

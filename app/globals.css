@@ -4670,3 +4670,38 @@ li.cur .tv-mcheck { border-color: #c4583a; color: #c4583a; animation: tv-ping 1.
 .th-scene-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tv-breathe.scened .tv-orb { opacity: .5; }
 .tv-breathe.scened .tv-orb-glow { opacity: .45; }
+.tv-levels { display: grid; gap: 8px; }
+.tv-levels button { display: grid; gap: 2px; text-align: left; border: 1.5px solid var(--th-line); background: var(--th-bg); color: inherit; font: inherit; border-radius: 14px; padding: 10px 12px; cursor: pointer; min-height: 52px; }
+.tv-levels button.on { border-color: #b07a35; background: color-mix(in srgb, #e7b884 22%, var(--th-card)); }
+.tv-levels b { font-size: 15px; }
+.tv-levels span { font-size: 13px; color: var(--th-muted); }
+
+/* Thrive team challenges */
+.tv-ghero.team { background: linear-gradient(140deg, #b07a35, #d9a25b); }
+.tv-teambox { gap: 8px; }
+.tv-teamrow { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; background: none; border: 0; padding: 4px 0; color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 44px; }
+.tv-teamrow b { display: block; font-size: 15px; }
+.tv-teamrow span span { font-size: 12.5px; color: var(--th-muted); }
+.tv-team-i { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, #e7b884 30%, var(--th-card)); color: #b07a35; }
+.tv-teamform { display: grid; gap: 10px; }
+.tv-teamform input { width: 100%; min-height: 44px; border: 1px solid var(--th-line); border-radius: 12px; background: var(--th-bg); color: inherit; font: inherit; font-size: 16px; padding: 8px 10px; }
+.tv-team-tot { font-family: var(--serif, Georgia, serif); font-size: 22px; }
+.tv-gprog.dark { background: var(--th-line); margin-top: 0; }
+.tv-gprog.dark i { background: #1f6f8b; }
+.tv-crew { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--th-line); }
+.tv-crew-av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px; }
+.tv-crew b { font-size: 14.5px; }
+.tv-crew-bar { height: 7px; border-radius: 9px; background: var(--th-line); overflow: hidden; margin-top: 4px; }
+.tv-crew-bar i { display: block; height: 100%; background: #1f6f8b; border-radius: 9px; }
+.tv-five { border: 1.5px solid var(--th-line); background: var(--th-bg); color: inherit; font: inherit; border-radius: 999px; padding: 0 12px; min-height: 36px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.tv-five.on { border-color: #b07a35; color: #b07a35; cursor: default; }
+.tv-feed { display: grid; gap: 6px; font-size: 14px; color: var(--th-muted); }
+.tv-feed b { color: var(--th-ink); }
+.tv-runtip { gap: 8px; }
+.tv-runtip-h { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 10px; align-items: center; }
+.tv-runtip-h b { display: block; font-size: 15px; }
+.tv-runtip-h span span { font-size: 12.5px; color: var(--th-muted); }
+.tv-runtip-av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(140deg, #17505d, #2f8a8a); color: #fff; font-weight: 700; font-family: var(--serif, Georgia, serif); font-size: 18px; }
+.tv-runtip .tv-row { margin: 4px 0 0; }
+/* ghost buttons on Thrive's light pages (the dark players keep their own) */
+.tv-gbody .tv-btn.ghost { background: transparent; color: var(--th-ink) !important; box-shadow: inset 0 0 0 1.5px var(--th-line); }
