@@ -12,6 +12,7 @@ import { useLeaveAccess } from "@/lib/leaveclient";
 import { AskBox } from "@/components/askbox";
 import { OutboxBanner } from "@/components/outbox";
 import { DEMO_SITE } from "@/lib/state";
+import { ManagerHome } from "@/components/manager";
 
 const DEMO_TILES = ["projects", "hires", "reviews", "celebrate"];
 import Link from "next/link";
@@ -55,15 +56,8 @@ export default function Home() {
   const [editing, setEditing] = useState(false);
   const [previewNote, setPreviewNote] = useState(false);
   const router = useRouter();
-  // managers with a team land on their Manager Hub (they can still open Home from the menu)
-  const leadsTeam = !!me?.email && s.people.some((p) => p.clientId === clientId && p.active && p.managerEmail.toLowerCase() === me.email.toLowerCase());
-  useEffect(() => {
-    let seen = false;
-    try {
-      seen = !!sessionStorage.getItem("alza-home-ok");
-    } catch {}
-    if (viewer?.kind === "client" && me?.access === "manager" && leadsTeam && !seen) router.replace(`/c/${clientId}/hub`);
-  }, [viewer, me, leadsTeam, clientId, router]);
+  // managers get their own Home: a short briefing (components/manager.tsx)
+  const managerView = viewer?.kind === "client" && me?.access === "manager";
   // "Exit preview and customize" lands here with ?customize=1
   useEffect(() => {
     if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("customize") === "1" && viewer?.kind === "advisor") {
@@ -77,6 +71,14 @@ export default function Home() {
   const [msg, setMsg] = useState("");
   const toast = useToast();
   if (!ok || !client) return null;
+  if (managerView)
+    return (
+      <div style={{ ["--accent" as string]: client.accent }}>
+        <ClientTopbar client={client} />
+        <ClientNav clientId={client.id} />
+        <main className="wrap wide"><ManagerHome clientId={client.id} /></main>
+      </div>
+    );
 
   const cfg = config[client.id];
   const base = `/c/${client.id}`;

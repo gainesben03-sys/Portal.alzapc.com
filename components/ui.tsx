@@ -18,6 +18,7 @@ const DEMO_TABS = ["home", "hub", "people", "pulse", "thrive"];
 const DEMO_KEEP = ["", "/hub", "/hub/team", "/recognition", "/hires", "/reviews", "/roster", "/pulse", "/pulse/insights", "/thrive", "/pause"];
 import { PushButton, PushPrompt } from "./push";
 import { AskBenSheet } from "./askben";
+import { useManagerTools } from "./manager";
 
 export function UrgencyPill({ a }: { a: Action }) {
   const { rules } = useStore();
@@ -361,13 +362,16 @@ export function ClientNav({ clientId }: { clientId: string }) {
   const leaveAcc = useLeaveAccess(clientId);
   const obViewer = useMemo(() => (isAdvisor || access === "exec" ? { advisor: isAdvisor, clientId, name: "" } : null), [isAdvisor, access, clientId]);
   const heldHere = useHeldCount(obViewer, cfg ? [{ id: clientId, name: "" }] : []);
+  // managers: four destinations (Home, My Team, Actions, Tools); everything else lives under Tools
+  const mgrView = !isAdvisor && access === "manager";
+  const mgrTools = useManagerTools(clientId);
 
   type Sub = { href: string; label: string; match: string[]; badge?: number };
   // Manager Hub: anyone with people reporting to them on the roster; Learn also for executives. Ask HR lives under Resource Center.
   const leads = people.some((p) => p.clientId === clientId && p.active && (isAdvisor || (!!me?.email && p.managerEmail.toLowerCase() === me.email.toLowerCase())));
   const tools = leads || isAdvisor || access === "exec";
   const training = !!cfg?.modules.training && access !== "hiring";
-  const groups: { key: string; label: string; subs: Sub[] }[] = [
+  const allGroups: { key: string; label: string; subs: Sub[] }[] = [
     { key: "home", label: "Dashboard", subs: access === "hiring" ? [] : [{ href: base, label: "Home", match: [] }] },
     // Our Properties: its own tab when the module is on
     ...(cfg?.modules.properties && access !== "hiring" ? [{ key: "properties", label: "Our Properties", subs: [{ href: `${base}/properties`, label: "Our Properties", match: [`${base}/properties`] }] }] : []),
@@ -455,13 +459,22 @@ export function ClientNav({ clientId }: { clientId: string }) {
     // public demo: just the essentials, so it reads in seconds
     .map((g) => (DEMO_SITE ? { ...g, subs: g.subs.filter((x) => DEMO_KEEP.some((k) => x.href === `${base}${k}`)) } : g))
     .filter((g) => g.subs.length && (!DEMO_SITE || DEMO_TABS.includes(g.key)));
+  const teamTool = mgrTools.find((t) => t.k === "team");
+  const groups: typeof allGroups = mgrView
+    ? [
+        { key: "home", label: "Home", subs: [{ href: base, label: "Home", match: [] }] },
+        ...(teamTool ? [{ key: "team", label: "My Team", subs: [{ href: teamTool.href, label: "My Team", match: teamTool.match ?? [] }] }] : []),
+        { key: "actions", label: "Actions", subs: [{ href: `${base}/actions`, label: "Actions", match: [`${base}/actions`, `${base}/tasks`, `${base}/a/`] }] },
+        { key: "tools", label: "Tools", subs: [{ href: `${base}/tools`, label: "All tools", match: [`${base}/tools`] }, ...mgrTools.filter((t) => t.k !== "team").map((t) => ({ href: t.href, label: t.label, match: t.match ?? [] }))] },
+      ]
+    : allGroups;
 
   const subOn = (x: Sub) => path === x.href || x.match.some((m) => path.startsWith(m));
   const current = groups.find((g) => g.subs.some(subOn));
   const groupBadge = (g: (typeof groups)[number]) => g.subs.reduce((n, x) => n + (x.badge ?? 0), 0);
 
   return (
-    <nav className="subnav">
+    <nav className={`subnav ${mgrView ? "mgr" : ""}`}>
       <div className="subnav-inner">
         {groups.map((g) => (
           <Link key={g.key} href={g.subs[0].href} className={current?.key === g.key ? "on" : ""} data-tour={`nav-${g.key}`}>
@@ -470,7 +483,7 @@ export function ClientNav({ clientId }: { clientId: string }) {
           </Link>
         ))}
       </div>
-      {current && (current.subs.length > 1 || current.key === "library") && (
+      {current && (current.subs.length > 1 || current.key === "library") && !(mgrView && path === `${base}/tools`) && (
         <div className="subnav-sub">
           <div className="subnav-sub-inner">
             {current.subs.length > 1 &&
@@ -488,9 +501,30 @@ export function ClientNav({ clientId }: { clientId: string }) {
       )}
       {asking && <AskBenSheet clientId={clientId} onClose={() => setAsking(false)} onDone={(m) => { setAsking(false); setMsg(m); }} />}
       <Toast msg={msg} onDone={() => setMsg(null)} />
+      {mgrView && (
+        <div className="mg-tabbar" role="navigation" aria-label="Main">
+          {groups.map((g) => {
+            const icon = g.key === "home" ? "home" : g.key === "team" ? "team" : g.key === "actions" ? "act" : "tools";
+            return (
+              <Link key={g.key} href={g.subs[0].href} className={current?.key === g.key ? "on" : ""}>
+                <MgrTabIcon k={icon} />
+                <span>{g.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      )}
     </nav>
   );
 }
+
+const TAB_ICON: Record<string, string> = {
+  home: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  team: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.8.3 5 2.6 5 5.8"/>',
+  act: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>',
+  tools: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+};
+const MgrTabIcon = ({ k }: { k: string }) => <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: TAB_ICON[k] }} />;
 
 const ADVISOR_VIEW = { advisor: true, name: "" };
 export function AlzaNav() {

@@ -22,12 +22,11 @@ function stepsFor(kind: "exec" | "manager" | "hiring", company: string, first: s
   if (kind === "manager")
     return [
       hello,
-      { target: "hub-week", title: "Your attention this week", body: "What your team needs from you, grouped: reviews, check-ins, recognition. Tap a group to see who and act right there." },
-      { target: "hub-quick", title: "Two quick buttons", body: "Start a check-in or recognize someone in under a minute. Works great from your phone." },
-      { target: "sub-team", title: "Your team", body: "Everyone on your team, with notes from past check-ins so 1:1s are easy to prep." },
-      { target: "nav-people", title: "New hires and reviews", body: "Your new hires and your team's reviews live under People. When a review is due, it also shows up in your week. About 10 minutes each." },
-      { target: "sub-recognition", title: "Recognition", body: "Shoutouts, birthdays and work anniversaries for the whole company." },
-      ask,
+      { target: "mgr-attn", title: "Your attention", body: "Everything that needs you, from every part of the Hub, in one list. Red is late, amber is due soon. Each one has a single button." },
+      { target: "mgr-brief", title: "Your weekly briefing", body: "What's happening with your team: birthdays, new starters, reviews coming up. Nothing here is a to-do." },
+      { target: "mgr-moment", title: "Manager moment", body: "One small idea for being a great manager this week. Tap Another idea for a different one. Never required." },
+      { target: "nav-actions", title: "Actions", body: "The full list, including what's coming up and what you've finished. Items leave on their own when the work is done." },
+      { target: "nav-tools", title: "Tools", body: "Reviews, onboarding, recognition, Ask HR and everything else, when you want them." },
       phone,
       replay,
     ];

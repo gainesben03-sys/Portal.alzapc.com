@@ -116,7 +116,7 @@ export default function Login() {
   const jumpIn = (role: TourRole) => {
     viewAs(role);
     writeTour(null);
-    router.push(role === "manager" ? `/c/${bp.id}/hub` : `/c/${bp.id}`);
+    router.push(`/c/${bp.id}`);
   };
   const startTour = (role: TourRole) => {
     viewAs(role);

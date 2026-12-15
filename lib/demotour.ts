@@ -11,11 +11,11 @@ const C = "/c/harborlight";
 export const TOUR: Record<TourRole, TourStep[]> = {
   leader: [],
   manager: [
-    { path: `${C}/hub`, title: "Your team's week", text: "Who needs a check-in, who deserves a thank-you, and reviews you owe, all in one place.", sel: '[data-tour="hub-week"]', tryIt: "Tap a group." },
-    { path: `${C}/hub`, title: "Check in or say thanks", text: "Log a quick check-in, or send a shoutout that lands on the Team Wall.", sel: '[data-tour="hub-quick"]', tryIt: "Tap Send a shoutout." },
+    { path: C, title: "What needs you", text: "Everything that needs you, from every part of the Hub, in one list. Red is late, amber is due soon.", sel: '[data-tour="mgr-attn"]', tryIt: "Tap a button on any item." },
+    { path: C, title: "Your weekly briefing", text: "Birthdays, new starters and reviews coming up. What's happening, not more to-dos.", sel: '[data-tour="mgr-brief"]' },
+    { path: C, title: "A manager moment", text: "One small idea for being a great manager this week, like a check-in or a shoutout.", sel: '[data-tour="mgr-moment"]', tryIt: "Tap Another idea." },
     { path: "/shout/demo", title: "Send a shoutout", text: "Pick a name, say why, send. It lands on the Team Wall and in their inbox.", tryIt: "Send one with any name. Watch the confetti." },
-    { path: `${C}/reviews`, title: "Start a review", text: "Each review has one button. The questions walk you through it in about 10 minutes, in English or Spanish.", sel: ".rd-list", tryIt: "Tap Start on a review." },
-    { path: `${C}/hub`, title: "Plan a new hire's first week", text: "Every new hire comes with a simple first-week plan, so day one goes well.", sel: "text:My new hires", tryIt: "Tap Your plan." },
+    { path: `${C}/actions`, title: "One list for everything", text: "Reviews, onboarding, hiring and HR requests, all here. They leave on their own when the work is done.", sel: ".mg-att", tryIt: "Tap Completed." },
   ],
   employee: [
     { path: "/welcome/demo", title: "Day one starts here", text: "Before your first day: when, where, who to ask for, and a short to-do list.", tryIt: "Check off a to-do." },

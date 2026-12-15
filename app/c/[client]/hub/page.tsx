@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ClientNav, ClientTopbar, Toast, useGuard, useToast } from "@/components/ui";
 import { HubHeader, Initials, LogSheet, NoTeam, personHref, useHub, useShoutHref } from "@/components/hub";
@@ -35,6 +35,10 @@ export default function HubHome() {
   const perfOn = !!config[clientId]?.modules.perform;
 
   const demoClients = useMemo(() => clients.map((c) => ({ id: c.id, name: c.name, accent: c.accent })), [clients]);
+  // managers: this page became their Home
+  const { viewer, me } = useStore();
+  const router = useRouter();
+  useEffect(() => { if (viewer?.kind === "client" && me?.access === "manager") router.replace(`/c/${clientId}`); }, [viewer, me, clientId, router]);
   useEffect(() => {
     // after landing here once, the Home menu item goes to Home
     try {
