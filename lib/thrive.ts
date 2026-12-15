@@ -674,6 +674,21 @@ export const NATURE: { id: NatureId; name: string; look: Look }[] = [
   { id: "white", name: "White noise", look: "sky" },
 ];
 export const SOUNDS: { id: SoundId; name: string; look: Look }[] = [...MUSIC, ...NATURE];
+
+// Scenes: short, looping nature videos to rest your eyes on while you breathe. HR uploads them in the Console
+// (free Pexels clips work well). Each one brings its matching nature sound.
+export type SceneId = "forest" | "ocean" | "lake" | "rain" | "snow" | "waterfall" | "dusk";
+export const SCENES: { id: SceneId; name: string; nature?: NatureId; look: Look; find: string }[] = [
+  { id: "forest", name: "Forest light", nature: "forest", look: "forest", find: "sunlight forest canopy" },
+  { id: "ocean", name: "Ocean shore", nature: "ocean", look: "sea", find: "calm ocean waves beach" },
+  { id: "lake", name: "Mountain lake", look: "sky", find: "calm mountain lake reflection" },
+  { id: "rain", name: "Rain on glass", nature: "rain", look: "sky", find: "rain on window" },
+  { id: "snow", name: "Falling snow", look: "night", find: "snow falling forest" },
+  { id: "waterfall", name: "Waterfall", nature: "stream", look: "forest", find: "waterfall slow motion" },
+  { id: "dusk", name: "Desert dusk", look: "dusk", find: "desert sunset sky" },
+];
+export const isSceneId = (x: unknown): x is SceneId => SCENES.some((sc) => sc.id === x);
+export type SceneFile = { v: string; p?: string; at: string };
 export const isMusic = (id: string): id is MusicId => MUSIC.some((m) => m.id === id);
 
 // ---------------- Monthly themes and challenges ----------------
@@ -713,6 +728,7 @@ export interface ThriveSettings {
   featured: { from: string; id: string }[]; // scheduled Daily Reset picks (yyyy-mm-dd)
   themes: Record<string, { title?: string; line?: string; challenge?: Partial<Challenge> }>; // "1".."12"
   voiceId?: string; // ElevenLabs voice for the natural voice (blank = the default soft voice)
+  scenes?: Partial<Record<SceneId, SceneFile>>; // uploaded scene videos (storage paths), changed only through the scene actions
 }
 export const EMPTY_SETTINGS: ThriveSettings = { custom: [], edits: {}, featured: [], themes: {} };
 
@@ -786,7 +802,13 @@ export function cleanSettings(x: unknown): ThriveSettings {
     themes[k] = { title: s(v.title, 60) || undefined, line: s(v.line, 140) || undefined, challenge: { title: s(c.title, 60) || undefined, goal: s(c.goal, 140) || undefined, how: s(c.how, 240) || undefined } };
   }
   const voiceId = /^[A-Za-z0-9]{10,40}$/.test(String(o.voiceId ?? "")) ? String(o.voiceId) : undefined;
-  return { custom, edits, featured, themes, voiceId };
+  const scenes: NonNullable<ThriveSettings["scenes"]> = {};
+  const PATH = /^thrive\/scenes\/[\w.-]{1,120}$/;
+  for (const [k, v] of Object.entries((o.scenes ?? {}) as Record<string, Record<string, unknown>>)) {
+    if (!isSceneId(k) || !v || !PATH.test(String(v.v ?? ""))) continue;
+    scenes[k] = { v: String(v.v), p: PATH.test(String(v.p ?? "")) ? String(v.p) : undefined, at: s(v.at, 30) };
+  }
+  return { custom, edits, featured, themes, voiceId, scenes: Object.keys(scenes).length ? scenes : undefined };
 }
 
 /** Everything one company sees today: built-ins with HR's edits, plus HR's own, live and in scope. */

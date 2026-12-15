@@ -4648,3 +4648,25 @@ li.cur .tv-mcheck { border-color: #c4583a; color: #c4583a; animation: tv-ping 1.
   .mg-tabbar a.on { color: var(--accent); }
   body:has(.mg-tabbar) { padding-bottom: 72px; }
 }
+
+/* Thrive scenes: looping nature video behind breathing and Reset sessions */
+.tv-scenev { overflow: hidden; background: #0c1228; }
+.tv-scenev video, .tv-scenev img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tv-scenev-shade { position: absolute; inset: 0; z-index: 1; background: radial-gradient(ellipse at center, rgba(8,12,28,.10) 0%, rgba(8,12,28,.42) 70%), linear-gradient(180deg, rgba(8,12,28,.25), rgba(8,12,28,.5)); }
+.tv-player-bg.tv-scenev::after, .tv-breathe-bg.tv-scenev::after { display: none; }
+.tv-scenes { display: grid; gap: 8px; margin-top: 4px; }
+.tv-scenes-l { font-size: 13px; font-weight: 600; opacity: .85; }
+.tv-scenes-row { display: grid; grid-auto-flow: column; grid-auto-columns: 96px; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
+.tv-scenes-row::-webkit-scrollbar { display: none; }
+.tv-scene-b { display: grid; gap: 4px; justify-items: start; padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.tv-scene-b img, .tv-scene-none { width: 96px; height: 64px; border-radius: 12px; object-fit: cover; display: block; border: 2px solid transparent; background: linear-gradient(170deg, #9fd3d1, #1f6f8b); }
+.tv-scene-b.on img, .tv-scene-b.on .tv-scene-none { border-color: #e7b884; }
+.tv-scene-b b { font-size: 12.5px; font-weight: 600; }
+.tv-row + .tv-scenes { margin-top: 18px; }
+.th-scene-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.th-scene { display: grid; gap: 6px; align-content: start; border: 1px solid var(--line); border-radius: 14px; padding: 10px; background: var(--card); }
+.th-scene.on { border-color: var(--green); }
+.th-scene-pic { aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: var(--soft); display: grid; place-items: center; font-size: 13px; color: var(--muted); }
+.th-scene-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tv-breathe.scened .tv-orb { opacity: .5; }
+.tv-breathe.scened .tv-orb-glow { opacity: .45; }

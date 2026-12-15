@@ -8,8 +8,8 @@ import {
   BREATHS, BreathId, BreathPattern, CAT_LABEL, MUSIC, NATURE, CAT_LINE, Challenge, dailyPick, DROPS, EMPTY_SETTINGS, Experience, isQuick,
   LIBRARY, libraryFor, Look, MOVE_CATS, MoveCat, Need, NEEDS, NOTE, RESET_CATS, ResetCat, SoundId, SOUNDS, Theme, themeFor,
 } from "@/lib/thrive";
-import { DEMO_ACCENT, DEMO_COMPANY } from "@/lib/state";
-import { COACH_NOTE, PILLAR, ThriveCompanySettings, ThriveExtras } from "@/lib/thrive";
+import { DEMO_ACCENT, DEMO_COMPANY, DEMO_SITE } from "@/lib/state";
+import { COACH_NOTE, PILLAR, SCENES, SceneId, ThriveCompanySettings, ThriveExtras } from "@/lib/thrive";
 import { cleanPartner, DEFAULT_PARTNER, PausePartner, PAUSE_SEED, published } from "@/lib/pause";
 import { DEMO_CELEBRATE, DEMO_SHOUTS } from "@/lib/shoutdemo";
 import { shortName } from "@/lib/recognition";
@@ -834,7 +834,7 @@ function Player({ e, k, onClose, onDone, fav, toggleFav }: { e: Experience; k: (
   const R = 118, C = 2 * Math.PI * R;
   return (
     <div className="tv-player" role="dialog" aria-modal="true" aria-label={e.title}>
-      <Scene look={e.look} className="tv-player-bg" />
+      <SceneBg look={e.look} className="tv-player-bg" />
       <div className="tv-player-in">
         <div className="tv-player-top">
           <button className="tv-icon" onClick={close} aria-label="Close">{I.close}</button>
@@ -997,9 +997,10 @@ function Breathe({ initial, initialMin, onDone, onClose }: { initial?: BreathId;
 
   useEffect(() => { void voice.ready().then((ok) => { if (ok) ["in", "hold", "out"].forEach((x) => voice.prefetch(`b.${x}`)); }); }, []);
   const startIt = () => { sound.unlock(); sound.startDefault(); setDone(false); setElapsed(0); lastPh.current = ""; setRun(true); };
+  const scened = !!useScene().sel;
   return (
-    <div className="tv-breathe">
-      <Scene look="sea" className="tv-breathe-bg" />
+    <div className={`tv-breathe ${scened ? "scened" : ""}`}>
+      <SceneBg look="sea" className="tv-breathe-bg" />
       <div className="tv-breathe-in">
         <div className="tv-player-top">
           <button className="tv-icon" onClick={() => { voice.stop(); onClose(); }} aria-label="Close">{I.close}</button>
@@ -1030,6 +1031,7 @@ function Breathe({ initial, initialMin, onDone, onClose }: { initial?: BreathId;
             </div>
             <button className="tv-btn big light" onClick={startIt}>{I.play}<span>Begin</span></button>
             <SoundPicker compact />
+            <ScenePicker />
           </div>
         )}
         {run && (
@@ -1052,6 +1054,77 @@ function Breathe({ initial, initialMin, onDone, onClose }: { initial?: BreathId;
             <div className="tv-after"><button className="tv-btn light" onClick={startIt}>Again</button><button className="tv-btn ghost" onClick={onClose}>Done</button></div>
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+// ---------------- scenes: real nature video behind breathing and Reset sessions ----------------
+// HR uploads the clips once (Console > Thrive > Scenes). The demo reads them from the live Hub.
+const SCENE_BASE = DEMO_SITE ? "https://portal.alzapc.com" : "";
+const SCENE_KEY = "thrive:scene";
+const SCENE_EVT = "thrive-scene";
+let sceneList: Promise<SceneId[]> | null = null;
+function availableScenes() {
+  if (!sceneList) sceneList = fetch(`${SCENE_BASE}/api/thrive/scene`).then((r) => r.json()).then((j: { ids?: string[] }) => SCENES.map((x) => x.id).filter((id) => j.ids?.includes(id))).catch(() => []);
+  return sceneList;
+}
+const sceneSrc = (id: SceneId, k: "v" | "p") => `${SCENE_BASE}/api/thrive/scene?id=${id}&k=${k}`;
+function useScene() {
+  const [ids, setIds] = useState<SceneId[]>([]);
+  const [sel, setSel] = useState<SceneId | "">("");
+  useEffect(() => {
+    let live = true;
+    void availableScenes().then((x) => live && setIds(x));
+    const read = () => { try { setSel((localStorage.getItem(SCENE_KEY) as SceneId | null) ?? ""); } catch {} };
+    read();
+    addEventListener(SCENE_EVT, read);
+    return () => { live = false; removeEventListener(SCENE_EVT, read); };
+  }, []);
+  const pick = (id: SceneId | "") => {
+    try { if (id) localStorage.setItem(SCENE_KEY, id); else localStorage.removeItem(SCENE_KEY); } catch {}
+    dispatchEvent(new Event(SCENE_EVT));
+    const nature = SCENES.find((x) => x.id === id)?.nature;
+    if (nature && sound.supported() && sound.now().nature !== nature) { sound.unlock(); sound.play(nature); }
+  };
+  const cur: SceneId | "" = sel && ids.includes(sel as SceneId) ? (sel as SceneId) : "";
+  return { ids, sel: cur, pick };
+}
+/** The chosen scene video, or the drawn sky when none is chosen (or it can't play). */
+function SceneBg({ look, className }: { look: Look; className: string }) {
+  const { sel } = useScene();
+  const reduced = useReducedMotion();
+  const [bad, setBad] = useState(false);
+  const saveData = typeof navigator !== "undefined" && !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  useEffect(() => setBad(false), [sel]);
+  if (!sel || bad) return <Scene look={look} className={className} />;
+  return (
+    <div className={`${className} tv-scenev`} aria-hidden="true">
+      {reduced || saveData
+        ? <img src={sceneSrc(sel, "p")} alt="" onError={() => setBad(true)} />
+        : <video key={sel} src={sceneSrc(sel, "v")} poster={sceneSrc(sel, "p")} autoPlay muted loop playsInline preload="auto" onError={() => setBad(true)} />}
+      <div className="tv-scenev-shade" />
+    </div>
+  );
+}
+/** A row of scene thumbnails. Hidden until HR has uploaded at least one. */
+function ScenePicker() {
+  const { ids, sel, pick } = useScene();
+  if (!ids.length) return null;
+  return (
+    <div className="tv-scenes" role="radiogroup" aria-label="Scene">
+      <span className="tv-scenes-l">Scene</span>
+      <div className="tv-scenes-row">
+        <button role="radio" aria-checked={!sel} className={`tv-scene-b ${!sel ? "on" : ""}`} onClick={() => pick("")}><span className="tv-scene-none" /> <b>Simple</b></button>
+        {ids.map((id) => {
+          const sc = SCENES.find((x) => x.id === id)!;
+          return (
+            <button key={id} role="radio" aria-checked={sel === id} className={`tv-scene-b ${sel === id ? "on" : ""}`} onClick={() => pick(id)}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={sceneSrc(id, "p")} alt="" loading="lazy" /> <b>{sc.name}</b>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -1090,6 +1163,7 @@ function Sounds() {
         <div className="tv-sound-grid">{MUSIC.map((m) => tile(m, cur.music === m.id))}</div></section>
       <section className="tv-row"><div className="tv-row-h"><div><h2>Nature</h2><p>Plays together with the music.</p></div></div>
         <div className="tv-sound-grid">{NATURE.map((m) => tile(m, cur.nature === m.id))}</div></section>
+      <ScenePicker />
       <div className="tv-sound-ctl">
         <label>Volume <input type="range" min={0} max={1} step={0.05} value={sound.volume()} onChange={(e) => sound.setVolume(Number(e.target.value))} /></label>
         <div className="tv-seg" role="group" aria-label="Sleep timer">

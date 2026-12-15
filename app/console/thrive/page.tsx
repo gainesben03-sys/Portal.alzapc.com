@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlzaNav, AlzaTopbar, useGuard, useToast } from "@/components/ui";
 import {
-  BREATHS, BreathId, Cat, CAT_LABEL, cleanSettings, DEFAULT_VOICE, VOICES, EMPTY_SETTINGS, Experience, LIBRARY, Look, MOVE_CATS, Need, NEEDS, RESET_CATS, THEMES, ThriveSettings, themeFor,
+  BREATHS, BreathId, Cat, CAT_LABEL, cleanSettings, DEFAULT_VOICE, VOICES, EMPTY_SETTINGS, Experience, LIBRARY, Look, MOVE_CATS, Need, NEEDS, RESET_CATS, SCENES, SceneId, THEMES, ThriveSettings, themeFor,
 } from "@/lib/thrive";
 import { useStore } from "@/lib/store";
 import { authHeader, LIVE } from "@/lib/supabase";
@@ -32,7 +32,7 @@ export default function ConsoleThrive() {
   const [cos, setCos] = useState<Co[]>([]);
   const [stats, setStats] = useState<Stat[]>([]);
   const [statsReady, setStatsReady] = useState(true);
-  const [tab, setTab] = useState<"library" | "schedule" | "coach" | "companies">("library");
+  const [tab, setTab] = useState<"library" | "schedule" | "scenes" | "coach" | "companies">("library");
   useEffect(() => { if (location.hash === "#coach") setTab("coach"); }, []);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -96,17 +96,17 @@ export default function ConsoleThrive() {
         <div className="row" style={{ alignItems: "center", flexWrap: "wrap", gap: 10 }}>
           <h1 className="grow" style={{ margin: 0 }}>Alza Thrive</h1>
           <a className="btn ghost sm" href="/thrive/demo" target="_blank" rel="noreferrer">Preview as an employee</a>
-          {tab !== "coach" && <button className="btn primary sm" onClick={save} disabled={!dirty || busy}>{busy ? "Saving…" : dirty ? "Save" : "Saved"}</button>}
+          {tab !== "coach" && tab !== "scenes" && <button className="btn primary sm" onClick={save} disabled={!dirty || busy}>{busy ? "Saving…" : dirty ? "Save" : "Saved"}</button>}
         </div>
         <p className="small muted" style={{ marginTop: 6 }}>Move + Reset for employees: guided sessions, breathing, stretches, walks and calm sounds. Turn it on per company under Features. Employees open their company&apos;s link, no sign-in. Their favorites and history stay on their own device. Companies only ever see totals.</p>
 
         <div className="seg tva-seg" style={{ margin: "10px 0 14px" }} role="tablist">
-          {([["library", "Library"], ["schedule", "Voice, Daily Reset & themes"], ["coach", "Thrive Financially"], ["companies", "Companies & counts"]] as const).map(([k, l]) => (
+          {([["library", "Library"], ["schedule", "Voice, Daily Reset & themes"], ["scenes", "Scenes"], ["coach", "Thrive Financially"], ["companies", "Companies & counts"]] as const).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
 
-        {tab === "coach" ? <CoachCard toast={toast.show} /> : !set ? <div className="card section small muted">Loading…</div> : tab === "library" ? (
+        {tab === "coach" ? <CoachCard toast={toast.show} /> : tab === "scenes" ? <ScenesCard scenes={set?.scenes ?? {}} onSaved={(sc) => set && setSet({ ...set, scenes: sc })} toast={toast.show} /> : !set ? <div className="card section small muted">Loading…</div> : tab === "library" ? (
           <div className="tva-lib">
             <div className="card section">
               <div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
@@ -419,6 +419,94 @@ function CoachCard({ toast }: { toast: (s: string) => void }) {
         <textarea className="f" rows={5} value={vidText ?? (partner.videos ?? []).map((id) => `https://youtu.be/${id}`).join("\n")} placeholder={"https://youtu.be/…\n<iframe … src=\"https://www.youtube.com/embed/…\"></iframe>"} onChange={(e) => { setVidText(e.target.value); edit({ videos: cleanVideos(e.target.value) }); }} />
       </label>
       <p className="tiny muted" style={{ margin: "4px 0 0" }}>{n ? `${n} video${n === 1 ? "" : "s"} found. They play right inside Thrive, first one first.` : "Shorter is better. Employees tap a video and it plays inside Thrive."}</p>
+    </div>
+  );
+}
+
+/** The poster frame: a still from about a second in, made in the browser. */
+async function posterOf(file: File): Promise<Blob | null> {
+  const url = URL.createObjectURL(file);
+  try {
+    const v = document.createElement("video");
+    v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+    await new Promise((res) => { v.onloadeddata = res; v.onerror = res; setTimeout(res, 10000); });
+    if (!v.videoWidth) return null;
+    v.currentTime = Math.min(1.5, (v.duration || 3) / 3);
+    await new Promise((res) => { v.onseeked = res; setTimeout(res, 5000); });
+    const w = Math.min(1280, v.videoWidth);
+    const h = Math.round((w * v.videoHeight) / v.videoWidth);
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    c.getContext("2d")?.drawImage(v, 0, 0, w, h);
+    return await new Promise<Blob | null>((res) => c.toBlob((b) => res(b), "image/jpeg", 0.82));
+  } finally { URL.revokeObjectURL(url); }
+}
+
+/** Scene videos for breathing and Reset sessions. One clip per scene, for every company. */
+function ScenesCard({ scenes, onSaved, toast }: { scenes: NonNullable<ThriveSettings["scenes"]>; onSaved: (s: NonNullable<ThriveSettings["scenes"]>) => void; toast: (s: string) => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const put = async (id: SceneId, kind: "video" | "poster", body: Blob, type: string) => {
+    const r = await api<{ ok: boolean; path: string; url: string }>({ action: "sceneUpload", id, kind });
+    if (!r?.ok) return null;
+    const res = await fetch(r.url, { method: "PUT", headers: { "Content-Type": type }, body }).catch(() => null);
+    return res?.ok ? r.path : null;
+  };
+  const upload = async (id: SceneId, file: File) => {
+    if (!LIVE) return toast("Uploads work on the live Hub");
+    if (!/^video\/(mp4|webm|quicktime)$/.test(file.type)) return toast("Use an MP4 video");
+    if (file.size > 50 * 1024 * 1024) return toast("Keep it under 50 MB. On Pexels, pick the HD (1280 x 720) size.");
+    setBusy(id);
+    const poster = await posterOf(file);
+    const v = await put(id, "video", file, file.type);
+    const p = poster ? await put(id, "poster", poster, "image/jpeg") : null;
+    if (!v) { setBusy(null); return toast("Upload didn't finish. Try again."); }
+    const r = await api<{ ok: boolean; scenes: NonNullable<ThriveSettings["scenes"]> }>({ action: "sceneSave", id, v, p: p ?? undefined });
+    setBusy(null);
+    if (!r?.ok) return toast("Didn't save. Try again.");
+    onSaved(r.scenes);
+    toast(poster ? "Scene added. It shows in Thrive within a few minutes." : "Scene added, but this browser couldn't make a preview frame. Try Chrome if the thumbnail looks blank.");
+  };
+  const remove = async (id: SceneId) => {
+    setBusy(id);
+    const r = await api<{ ok: boolean; scenes: NonNullable<ThriveSettings["scenes"]> }>({ action: "sceneRemove", id });
+    setBusy(null);
+    if (r?.ok) { onSaved(r.scenes); toast("Removed"); } else toast("Didn't remove. Try again.");
+  };
+  const have = Object.keys(scenes).length;
+  return (
+    <div className="card section">
+      <h2 style={{ margin: 0 }}>Scenes</h2>
+      <p className="small muted" style={{ margin: "4px 0 6px" }}>
+        Short nature videos people can rest their eyes on while they breathe or do a Reset. Each one brings its matching nature sound. A scene only appears in Thrive once it has a video, so add as many or as few as you like ({have} of {SCENES.length} so far).
+      </p>
+      <p className="tiny muted" style={{ margin: "0 0 12px" }}>
+        Pexels clips are free to use here, no credit needed. Pick a slow, calm clip with no people or logos, choose the HD 1280 x 720 download, and upload the MP4. 10 to 30 seconds is plenty: it loops.
+      </p>
+      <div className="th-scene-grid">
+        {SCENES.map((sc) => {
+          const f = scenes[sc.id];
+          return (
+            <div key={sc.id} className={`th-scene ${f ? "on" : ""}`}>
+              <div className="th-scene-pic">
+                {f?.p && LIVE ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={`/api/thrive/scene?id=${sc.id}&k=p&t=${encodeURIComponent(f.at)}`} alt="" />
+                ) : <span>{f ? "Video added" : "No video yet"}</span>}
+              </div>
+              <b>{sc.name}</b>
+              <span className="tiny muted">{sc.nature ? `Plays with ${sc.nature === "stream" ? "the stream" : sc.nature === "ocean" ? "ocean waves" : sc.nature} sound` : "Plays with the music only"}</span>
+              <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                <label className="btn sm">
+                  {busy === sc.id ? "Uploading…" : f ? "Replace" : "Upload video"}
+                  <input type="file" accept="video/mp4,video/webm,video/quicktime" hidden disabled={!!busy} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void upload(sc.id, file); }} />
+                </label>
+                <a className="small" href={`https://www.pexels.com/search/videos/${encodeURIComponent(sc.find)}/`} target="_blank" rel="noreferrer">Find one on Pexels ↗</a>
+                {f && <button className="linklike small" disabled={!!busy} onClick={() => void remove(sc.id)}>Remove</button>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

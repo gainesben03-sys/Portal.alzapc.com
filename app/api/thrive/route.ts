@@ -1,7 +1,7 @@
 // Signed in. Anyone in a company with Thrive on: get the company's Thrive link (for the Hub).
 // HR (advisor): read and save the library, themes and featured schedule; see links and counts.
 import { NextResponse } from "next/server";
-import { cleanSettings } from "@/lib/thrive";
+import { cleanSettings, isSceneId } from "@/lib/thrive";
 import { readThrive, thriveStats, thriveUrl, writeThrive } from "@/lib/thriveserver";
 import { admin, caller, SERVER_LIVE, siteUrl } from "@/lib/server";
 
@@ -40,7 +40,9 @@ export async function POST(req: Request) {
     });
   }
   if (b.action === "save") {
-    const saved = await writeThrive(db, cleanSettings(b.settings));
+    // scenes change only through the scene actions below, so a save from an older tab never drops one
+    const cur = await readThrive(db);
+    const saved = await writeThrive(db, { ...cleanSettings(b.settings), scenes: cur.scenes });
     return NextResponse.json(saved ? { ok: true, settings: saved } : { ok: false, reason: "save_failed" });
   }
   if (b.action === "audio") {
@@ -49,6 +51,28 @@ export async function POST(req: Request) {
     const path = `thrive/${Date.now().toString(36)}/${name}`;
     const { data, error } = await db.storage.from("client-files").createSignedUploadUrl(path);
     return NextResponse.json(error || !data ? { ok: false, reason: "upload_failed" } : { ok: true, path, url: data.signedUrl, token: data.token });
+  }
+  if (b.action === "sceneUpload") {
+    // a signed upload link for a scene video or its poster frame
+    const x = b as { id?: string; kind?: string };
+    if (!isSceneId(x.id)) return NextResponse.json({ ok: false, reason: "bad_scene" }, { status: 400 });
+    const ext = x.kind === "poster" ? "jpg" : "mp4";
+    const path = `thrive/scenes/${x.id}-${Date.now().toString(36)}.${ext}`;
+    const { data, error } = await db.storage.from("client-files").createSignedUploadUrl(path);
+    return NextResponse.json(error || !data ? { ok: false, reason: "upload_failed" } : { ok: true, path, url: data.signedUrl });
+  }
+  if (b.action === "sceneSave" || b.action === "sceneRemove") {
+    const x = b as { id?: string; v?: string; p?: string };
+    if (!isSceneId(x.id)) return NextResponse.json({ ok: false, reason: "bad_scene" }, { status: 400 });
+    const cur = await readThrive(db);
+    const scenes = { ...(cur.scenes ?? {}) };
+    const old = scenes[x.id];
+    if (b.action === "sceneRemove") delete scenes[x.id];
+    else scenes[x.id] = { v: String(x.v ?? ""), p: x.p ? String(x.p) : undefined, at: new Date().toISOString() };
+    const saved = await writeThrive(db, { ...cur, scenes });
+    if (!saved) return NextResponse.json({ ok: false, reason: "save_failed" });
+    if (old && (b.action === "sceneRemove" || old.v !== x.v)) await db.storage.from("client-files").remove([old.v, ...(old.p ? [old.p] : [])]).catch(() => undefined);
+    return NextResponse.json({ ok: true, scenes: saved.scenes ?? {} });
   }
   return NextResponse.json({ ok: false, reason: "bad_action" }, { status: 400 });
 }
