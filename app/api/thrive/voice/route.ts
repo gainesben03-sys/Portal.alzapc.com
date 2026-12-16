@@ -4,7 +4,7 @@
 // Needs ELEVENLABS_API_KEY in Vercel. ELEVENLABS_VOICE_ID is optional (a soft, calm voice by default).
 import { createHash } from "crypto";
 import { NextResponse } from "next/server";
-import { DEFAULT_VOICE, LIBRARY, libraryFor, Experience } from "@/lib/thrive";
+import { BATH_LINES, DEFAULT_VOICE, LIBRARY, libraryFor, Experience } from "@/lib/thrive";
 import { MISSIONS } from "@/lib/thrivequest";
 import { readThrive } from "@/lib/thriveserver";
 import { admin, SERVER_LIVE } from "@/lib/server";
@@ -33,6 +33,7 @@ const mem = new Map<string, ArrayBuffer>();
 async function lineFor(k: string): Promise<string | null> {
   const [kind, a, b] = k.split(".");
   if (kind === "b") return BREATH[a] ?? null;
+  if (kind === "sb") return BATH_LINES[Number(a)] ?? null;
   if (kind === "m" || kind === "ms") {
     const m = MISSIONS.find((x) => x.id === a);
     if (!m) return null;
@@ -65,7 +66,7 @@ export async function GET(req: Request) {
   if (check) return NextResponse.json({ ok: !!KEY(), voice: KEY() ? await voiceId() : undefined }, { headers: { "Cache-Control": "no-store" } });
   if (!KEY()) return NextResponse.json({ ok: false, reason: "not_configured" }, { status: 404 });
   const k = String(u.searchParams.get("k") ?? "").slice(0, 120);
-  if (!/^(b|m|ms|c|s|e)\.[a-z0-9-]{1,60}(\.\d{1,3})?$/.test(k)) return NextResponse.json({ ok: false }, { status: 400 });
+  if (!/^(b|m|ms|c|s|e|sb)\.[a-z0-9-]{1,60}(\.\d{1,3})?$/.test(k)) return NextResponse.json({ ok: false }, { status: 400 });
   const text = await lineFor(k);
   if (!text) return NextResponse.json({ ok: false }, { status: 404 });
   const voice = await voiceId();

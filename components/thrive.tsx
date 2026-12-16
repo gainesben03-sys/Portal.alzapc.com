@@ -9,7 +9,7 @@ import {
   LIBRARY, libraryFor, Look, MOVE_CATS, MoveCat, Need, NEEDS, NOTE, RESET_CATS, ResetCat, SoundId, SOUNDS, Theme, themeFor,
 } from "@/lib/thrive";
 import { DEMO_ACCENT, DEMO_COMPANY, DEMO_SITE } from "@/lib/state";
-import { COACH_NOTE, DEFAULT_RUN_COACH, PILLAR, RunCoach, SCENES, SceneId, ThriveCompanySettings, ThriveExtras } from "@/lib/thrive";
+import { BATH_LINES, COACH_NOTE, DEFAULT_RUN_COACH, PILLAR, RunCoach, SCENES, SceneId, ThriveCompanySettings, ThriveExtras } from "@/lib/thrive";
 import { cleanPartner, DEFAULT_PARTNER, PausePartner, PAUSE_SEED, published } from "@/lib/pause";
 import { DEMO_CELEBRATE, DEMO_SHOUTS } from "@/lib/shoutdemo";
 import { shortName } from "@/lib/recognition";
@@ -22,7 +22,7 @@ import { CHALLENGES, ChallengeDef, challengeById, challengeForRead, challengeGoo
 type Company = { name: string; brand?: string; accent: string; logo: string | null };
 type Data = { company: Company; list: Experience[]; today: string; theme: Theme; featured: { from: string; id: string }[]; extras: ThriveExtras; runCoach?: RunCoach };
 type Route =
-  | { v: "home" } | { v: "move" } | { v: "reset" } | { v: "saved" } | { v: "sounds" } | { v: "challenge" } | { v: "money" } | { v: "together" } | { v: "quest" } | { v: "letgo" } | { v: "ripple" }
+  | { v: "home" } | { v: "move" } | { v: "reset" } | { v: "saved" } | { v: "sounds" } | { v: "challenge" } | { v: "money" } | { v: "together" } | { v: "quest" } | { v: "letgo" } | { v: "ripple" } | { v: "bath" }
   | { v: "need"; need: Need } | { v: "x"; id: string } | { v: "breathe"; pattern?: BreathId; min?: number } | { v: "goal"; id: string } | { v: "ch"; id: string } | { v: "team"; code: string } | { v: "progress"; welcome?: boolean };
 
 const store = {
@@ -37,6 +37,7 @@ const mins = (n: number) => `${n} min`;
 
 function parseHash(h: string): Route {
   const x = h.replace(/^#/, "");
+  if (x === "soundbath") return { v: "bath" };
   if (x === "move" || x === "reset" || x === "saved" || x === "sounds" || x === "challenge" || x === "money" || x === "together" || x === "quest" || x === "letgo" || x === "ripple") return { v: x };
   if (x === "mind") return { v: "reset" };
   if (x === "breathe") return { v: "breathe" };
@@ -53,7 +54,7 @@ function parseHash(h: string): Route {
   if (m) return { v: "x", id: m[1] };
   return { v: "home" };
 }
-const hashOf = (r: Route) => r.v === "home" ? "" : r.v === "need" ? `need-${r.need}` : r.v === "x" ? `x-${r.id}` : r.v === "goal" || r.v === "ch" ? `${r.v}-${r.id}` : r.v === "team" ? `team-${r.code}` : r.v === "progress" ? "progress" : r.v === "breathe" ? (r.pattern ? `breathe-${r.pattern}${r.min ? `-${r.min}` : ""}` : "breathe") : r.v;
+const hashOf = (r: Route) => r.v === "home" ? "" : r.v === "bath" ? "soundbath" : r.v === "need" ? `need-${r.need}` : r.v === "x" ? `x-${r.id}` : r.v === "goal" || r.v === "ch" ? `${r.v}-${r.id}` : r.v === "team" ? `team-${r.code}` : r.v === "progress" ? "progress" : r.v === "breathe" ? (r.pattern ? `breathe-${r.pattern}${r.min ? `-${r.min}` : ""}` : "breathe") : r.v;
 
 // ---------------- scenes: original, drawn in CSS and SVG ----------------
 
@@ -194,6 +195,7 @@ export function ThriveView({ token }: { token: string }) {
       {r.v === "money" && <Money c={ctx} />}
       {r.v === "together" && <Together c={ctx} />}
       {r.v === "quest" && <QuestView c={ctx} />}
+      {r.v === "bath" && <SoundBath c={ctx} onClose={() => (history.length > 1 ? history.back() : go({ v: "reset" }))} />}
       {r.v === "letgo" && <LetGo onClose={() => (history.length > 1 ? history.back() : go({ v: "reset" }))} />}
       {r.v === "ripple" && <Ripple onClose={() => (history.length > 1 ? history.back() : go({ v: "reset" }))} />}
       {r.v === "need" && <NeedPage c={ctx} need={r.need} />}
@@ -234,7 +236,7 @@ function Shell({ company, route, go, children }: { company?: Company; route?: Ro
     { r: { v: "money" }, label: PILLAR.money.short, full: PILLAR.money.name },
     { r: { v: "together" }, label: PILLAR.together.short, full: PILLAR.together.name },
   ];
-  const on = (t: Route) => route?.v === t.v || (t.v === "reset" && (route?.v === "move" || route?.v === "breathe" || route?.v === "sounds" || route?.v === "quest" || route?.v === "letgo" || route?.v === "ripple" || route?.v === "goal" || route?.v === "ch" || route?.v === "team")) || (t.v === "home" && (route?.v === "need" || route?.v === "challenge" || route?.v === "saved"));
+  const on = (t: Route) => route?.v === t.v || (t.v === "reset" && (route?.v === "move" || route?.v === "breathe" || route?.v === "sounds" || route?.v === "quest" || route?.v === "letgo" || route?.v === "ripple" || route?.v === "bath" || route?.v === "goal" || route?.v === "ch" || route?.v === "team")) || (t.v === "home" && (route?.v === "need" || route?.v === "challenge" || route?.v === "saved"));
   return (
     <div className="tv" style={company ? { ["--th-co" as string]: company.accent } : undefined}>
       <header className="tv-top">
@@ -420,6 +422,7 @@ function Mind({ c, side }: { c: Ctx; side: "reset" | "move" }) {
         <section className="tv-tools">
           <button onClick={() => c.go({ v: "breathe" })}><span className="tv-orb-mini" aria-hidden="true" /><b>Breathing</b><span>A guided breath you can follow</span></button>
           <button onClick={() => c.go({ v: "sounds" })}><span className="tv-tool-i" aria-hidden="true">{I.wave}</span><b>Calm music &amp; sounds</b><span>Spa, singing bowls, rain, ocean</span></button>
+          <button onClick={() => c.go({ v: "bath" })}><span className="tv-tool-i bath" aria-hidden="true"><span className="tv-bath-mini" /></span><b>Sound bath</b><span>Singing bowls and a gong. Lie back, 5 to 20 minutes.</span></button>
           <button onClick={() => c.go({ v: "letgo" })}><span className="tv-tool-i leaf" aria-hidden="true">{I.leaf}</span><b>Let it go</b><span>Write a worry. Watch it float away.</span></button>
           <button onClick={() => c.go({ v: "ripple" })}><span className="tv-tool-i pond" aria-hidden="true">{I.ripple}</span><b>Ripple pond</b><span>Tap the water. Breathe with it.</span></button>
         </section>
@@ -2489,4 +2492,87 @@ function demoSave(b: Record<string, unknown>): SaveRes {
   if (b.action === "send") return { ok: true };
   if (b.action === "pull") return { ok: true, data: null };
   return { ok: true };
+}
+
+
+// ================= Sound bath =================
+// Singing bowls, a drone, a gong and chimes, generated live and placed around you. Headphones make it.
+
+function SoundBath({ c, onClose }: { c: Ctx; onClose: () => void }) {
+  const [min, setMin] = useState(() => store.get<number>("thrive:bath-min", 10));
+  const [talk, setTalk] = useState(() => store.get<boolean>("thrive:bath-voice", true));
+  const [phase, setPhase] = useState<"pick" | "on" | "done">("pick");
+  const [left, setLeft] = useState(0);
+  const [rings, setRings] = useState<{ id: number; x: number; k: string }[]>([]);
+  const stopRef = useRef<(() => void) | null>(null);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const ringN = useRef(0);
+  const endAt = useRef(0);
+  useEffect(() => { void voice.ready().then((ok) => { if (ok) voice.prefetch("sb.0"); }); return () => { stopRef.current?.(); voice.stop(); timers.current.forEach(clearTimeout); }; }, []);
+  // keep the screen on while it plays
+  useEffect(() => {
+    if (phase !== "on") return;
+    let lock: { release: () => Promise<void> } | null = null;
+    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
+    nav.wakeLock?.request("screen").then((l) => { lock = l; }).catch(() => {});
+    const tick = setInterval(() => setLeft(Math.max(0, Math.round((endAt.current - Date.now()) / 1000))), 1000);
+    return () => { clearInterval(tick); void lock?.release().catch(() => {}); };
+  }, [phase]);
+  const strike = (k: string, pan: number) => {
+    const id = ++ringN.current;
+    setRings((r) => [...r.slice(-10), { id, x: 50 + pan * 32, k }]);
+    timers.current.push(setTimeout(() => setRings((r) => r.filter((x) => x.id !== id)), 9000));
+  };
+  const begin = () => {
+    sound.unlock();
+    store.set("thrive:bath-min", min); store.set("thrive:bath-voice", talk);
+    const total = min * 60;
+    endAt.current = Date.now() + total * 1000;
+    setLeft(total); setPhase("on");
+    c.ping("start", "soundbath");
+    stopRef.current = sound.bath(min, strike, () => { setPhase("done"); c.ping("complete", "soundbath"); sound.chime(); });
+    if (talk) {
+      const say = (i: number, at: number) => timers.current.push(setTimeout(() => voice.say(BATH_LINES[i], `sb.${i}`), at * 1000));
+      say(0, 3);
+      if (min >= 10) say(1, 75);
+      say(2, total - 34);
+      voice.prefetch("sb.1");
+    }
+  };
+  const end = () => { stopRef.current?.(); stopRef.current = null; voice.stop(); timers.current.forEach(clearTimeout); timers.current = []; setPhase("done"); };
+  return (
+    <div className="tv-breathe tv-bath">
+      <SceneBg look="night" className="tv-breathe-bg" />
+      <div className="tv-breathe-in">
+        <div className="tv-player-top"><button className="tv-icon" onClick={() => { end(); onClose(); }} aria-label="Close">{I.close}</button><span className="tv-eyebrow">Sound bath</span><span style={{ width: 40 }} /></div>
+        {phase === "pick" && (
+          <div className="tv-br-pick">
+            <h1>Sound bath</h1>
+            <p>Singing bowls, a soft gong and chimes that swell and fade around you. Sit back or lie down, close your eyes, and let it wash over you. Headphones make it even better.</p>
+            <div className="tv-seg" role="radiogroup" aria-label="How long">
+              {[5, 10, 20].map((m) => <button key={m} role="radio" aria-checked={min === m} className={min === m ? "on" : ""} onClick={() => setMin(m)}>{m} min</button>)}
+            </div>
+            <label className="tv-bath-voice"><input type="checkbox" checked={talk} onChange={(e) => setTalk(e.target.checked)} /> A gentle voice to begin and end</label>
+            <button className="tv-btn big light" onClick={begin}>{I.play}<span>Begin</span></button>
+            <ScenePicker />
+          </div>
+        )}
+        {phase === "on" && (
+          <div className="tv-bath-stage" aria-live="off">
+            <div className="tv-bath-orb" aria-hidden="true" />
+            {rings.map((r) => <span key={r.id} className={`tv-bath-ring ${r.k}`} style={{ left: `${r.x}%` }} aria-hidden="true" />)}
+            <div className="tv-bath-time"><b>{fmt(left)}</b><span>Close your eyes. There&apos;s nothing to do.</span></div>
+            <button className="tv-btn ghost" onClick={end}>End early</button>
+          </div>
+        )}
+        {phase === "done" && (
+          <div className="tv-move-done">
+            <h1>Welcome back.</h1>
+            <p>Take your time getting up. Notice how your body feels right now, and carry a little of this quiet into the rest of your day.</p>
+            <div className="tv-after"><button className="tv-btn light" onClick={() => setPhase("pick")}>Another sound bath</button><button className="tv-btn ghost" onClick={onClose}>Done</button></div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }

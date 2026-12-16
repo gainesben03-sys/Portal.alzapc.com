@@ -677,6 +677,13 @@ export const SOUNDS: { id: SoundId; name: string; look: Look }[] = [...MUSIC, ..
 
 // Scenes: short, looping nature videos to rest your eyes on while you breathe. HR uploads them in the Console
 // (free Pexels clips work well). Each one brings its matching nature sound.
+// The sound bath's spoken lines (voice keys sb.0, sb.1, sb.2).
+export const BATH_LINES = [
+  "Welcome to your sound bath. Get comfortable. Sit back, or lie down if you can, and let your eyes close.",
+  "There's nothing to do here. Let the sound wash over you. If your mind wanders, just come back to the next bowl.",
+  "Slowly begin to come back. Wiggle your fingers and toes. Take a deep breath, and open your eyes when you're ready.",
+];
+
 export type SceneId = "forest" | "ocean" | "lake" | "rain" | "snow" | "waterfall" | "dusk";
 export const SCENES: { id: SceneId; name: string; nature?: NatureId; look: Look; find: string }[] = [
   { id: "forest", name: "Forest light", nature: "forest", look: "forest", find: "sunlight forest canopy" },

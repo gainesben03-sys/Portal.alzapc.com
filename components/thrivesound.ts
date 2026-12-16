@@ -233,6 +233,105 @@ function build(c: Ctx, out: GainNode, id: SoundId): () => void {
   };
 }
 
+// ---------- the sound bath ----------
+// Singing bowls (rimmed and struck), a low drone, a soft gong and chimes, placed around you in stereo.
+// It opens sparse, grows fuller, then thins out and closes with the gong. Generated live, nothing to download.
+const BATH_BOWLS = [146.83, 185.0, 220.0, 293.66, 329.63, 440.0, 220.0, 293.66];
+let bathStop: (() => void) | null = null;
+
+function bowlAt(c: Ctx, out: AudioNode, wet: AudioNode, f: number, o: { rim?: boolean; pan?: number; peak?: number; len?: number }) {
+  const t = c.currentTime;
+  const len = o.len ?? (o.rim ? 24 : 16);
+  const p = c.createStereoPanner ? c.createStereoPanner() : null;
+  const g = c.createGain();
+  if (p) { p.pan.setValueAtTime(o.pan ?? 0, t); p.pan.linearRampToValueAtTime(Math.max(-1, Math.min(1, (o.pan ?? 0) * -0.4)), t + len); g.connect(p).connect(out); } else g.connect(out);
+  const ws = c.createGain(); ws.gain.value = 0.8; g.connect(ws).connect(wet);
+  const peak = o.peak ?? 0.09;
+  g.gain.setValueAtTime(0, t);
+  if (o.rim) { g.gain.linearRampToValueAtTime(peak, t + 3.5); g.gain.setTargetAtTime(peak * 0.7, t + 6, 4); g.gain.exponentialRampToValueAtTime(0.0001, t + len); }
+  else { g.gain.linearRampToValueAtTime(peak, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + len); }
+  // two close fundamentals beat slowly (the shimmer of a real bowl), plus inharmonic upper partials
+  for (const [m, a] of [[1, 1], [1.0035, 0.75], [2.76, 0.32], [2.763, 0.2], [5.4, 0.1], [8.93, 0.04]] as [number, number][]) {
+    const os = c.createOscillator(); const og = c.createGain();
+    os.type = "sine"; os.frequency.value = f * m; og.gain.value = a * (o.rim && m > 2 ? 0.6 : 1);
+    os.connect(og).connect(g); os.start(t); os.stop(t + len + 0.3);
+  }
+}
+function gongAt(c: Ctx, out: AudioNode, wet: AudioNode, peak = 0.12) {
+  const t = c.currentTime, len = 22;
+  const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + 2.8); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.setValueAtTime(380, t); lp.frequency.linearRampToValueAtTime(1600, t + 3); lp.frequency.exponentialRampToValueAtTime(300, t + len);
+  g.connect(lp).connect(out); const ws = c.createGain(); ws.gain.value = 1; lp.connect(ws).connect(wet);
+  for (const [f, a] of [[55, 1], [82.6, 0.6], [117.3, 0.45], [151.9, 0.3], [203.4, 0.22], [267.2, 0.14]] as [number, number][]) {
+    const os = c.createOscillator(); const og = c.createGain(); os.type = "sine"; os.frequency.value = f; os.detune.value = (Math.random() - 0.5) * 12; og.gain.value = a;
+    os.connect(og).connect(g); os.start(t); os.stop(t + len + 0.3);
+  }
+  const n = c.createBufferSource(); n.buffer = noiseBuffer(c, "pink", 4); const ng = c.createGain(); ng.gain.setValueAtTime(0, t); ng.gain.linearRampToValueAtTime(0.05, t + 2.5); ng.gain.exponentialRampToValueAtTime(0.0001, t + 9);
+  n.connect(ng).connect(g); n.start(t); n.stop(t + 9.2);
+}
+
+/** Start a sound bath of `min` minutes. onStrike(kind, pan) fires on each bowl or gong, for visuals. Returns stop(). */
+function startBath(min: number, onStrike?: (k: "bowl" | "rim" | "gong" | "chime", pan: number) => void, onEnd?: () => void) {
+  const c = ac();
+  if (!c || !master || !verb) return () => {};
+  bathStop?.();
+  current.music?.stop(); current.music = null; emit(); // the bath is the music
+  // a gentle limiter so overlapping bowls and the gong never distort
+  const lim = c.createDynamicsCompressor(); lim.threshold.value = -14; lim.knee.value = 12; lim.ratio.value = 6; lim.attack.value = 0.02; lim.release.value = 0.4; lim.connect(master);
+  const out = c.createGain(); out.gain.value = 0; out.gain.linearRampToValueAtTime(1, c.currentTime + 4); out.connect(lim);
+  const wet = c.createGain(); wet.gain.value = 1; wet.connect(verb);
+  // the drone: a low fifth, breathing slowly
+  const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 420;
+  const dg = c.createGain(); dg.gain.value = 0; dg.gain.linearRampToValueAtTime(0.05, c.currentTime + 12);
+  lp.connect(dg).connect(out); const dw = c.createGain(); dw.gain.value = 0.4; dg.connect(dw).connect(wet);
+  const drones = [73.42, 110.0, 73.6].map((f) => { const o = c.createOscillator(); o.type = "sine"; o.frequency.value = f; o.connect(lp); o.start(); return o; });
+  const breath = lfo(c, 0.06, 0.018, dg.gain);
+  let alive = true;
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  const later = (ms: number, f: () => void) => { timers.push(setTimeout(() => alive && f(), ms)); };
+  const total = min * 60;
+  const t0 = Date.now();
+  const elapsed = () => (Date.now() - t0) / 1000;
+  const pan = () => (Math.random() * 2 - 1) * 0.85;
+  gongAt(c, out, wet, 0.08); onStrike?.("gong", 0);
+  // bowls: sparse at first, fuller in the middle, thinning at the end
+  const next = () => {
+    const e = elapsed();
+    if (e > total - 20) return;
+    const shape = Math.sin(Math.PI * Math.min(1, e / total)); // 0 → 1 → 0
+    const rim = Math.random() < 0.45;
+    const p = pan();
+    bowlAt(c, out, wet, BATH_BOWLS[Math.floor(Math.random() * BATH_BOWLS.length)], { rim, pan: p, peak: 0.045 + shape * 0.035 });
+    onStrike?.(rim ? "rim" : "bowl", p);
+    if (Math.random() < 0.12 + shape * 0.15) later(1200 + Math.random() * 1500, () => { const q = pan(); bowlAt(c, out, wet, BATH_BOWLS[Math.floor(Math.random() * 4) + 3], { pan: q, peak: 0.035 }); onStrike?.("bowl", q); });
+    later((11 - shape * 5 + Math.random() * 4) * 1000, next);
+  };
+  later(9000, next);
+  // chimes, now and then
+  const chimes = () => {
+    if (elapsed() > total - 25) return;
+    const q = pan();
+    [0, 1, 2].forEach((i) => strike(c, out, wet, PENTA[9 + Math.floor(Math.random() * 5)], { at: c.currentTime + i * (0.25 + Math.random() * 0.35), peak: 0.022, decay: 6, partials: [[1, 1], [2.76, 0.2]] }));
+    onStrike?.("chime", q);
+    later((35 + Math.random() * 40) * 1000, chimes);
+  };
+  later(40000, chimes);
+  // a gong in the middle of longer baths, and to close
+  if (min >= 10) later(total * 500, () => { gongAt(c, out, wet, 0.065); onStrike?.("gong", 0); });
+  later((total - 16) * 1000, () => { gongAt(c, out, wet, 0.085); onStrike?.("gong", 0); dg.gain.setTargetAtTime(0, c.currentTime + 4, 3); });
+  later(total * 1000, () => { [0, 1, 2].forEach((i) => strike(c, out, wet, PENTA[[7, 9, 12][i]], { at: c.currentTime + i * 1.1, peak: 0.05, decay: 7, partials: [[1, 1], [2.76, 0.18]] })); onStrike?.("chime", 0); });
+  later(total * 1000 + 9000, () => { stop(); onEnd?.(); });
+  const stop = () => {
+    if (!alive) return;
+    alive = false; timers.forEach(clearTimeout); breath.stop();
+    out.gain.setTargetAtTime(0, c.currentTime, 1.2);
+    setTimeout(() => { drones.forEach((o) => { try { o.stop(); } catch {} }); out.disconnect(); lim.disconnect(); }, 5000);
+    if (bathStop === stop) bathStop = null;
+  };
+  bathStop = stop;
+  return stop;
+}
+
 const emit = () => listeners.forEach((f) => f());
 const chanOf = (id: SoundId): Channel => (isMusic(id) ? "music" : "nature");
 const PREF = "thrive:music";
@@ -305,6 +404,8 @@ export const sound = {
     [5, 7, 9, 12].forEach((k, i) => strike(c, master!, verb, PENTA[k], { at: c.currentTime + i * 0.11, peak: 0.1, decay: 2.5, partials: [[1, 1], [2, 0.2]] }));
   },
   unlock() { ac(); },
+  /** A sound bath of `min` minutes. Returns stop(). */
+  bath(min: number, onStrike?: (k: "bowl" | "rim" | "gong" | "chime", pan: number) => void, onEnd?: () => void) { return startBath(min, onStrike, onEnd); },
   on(f: () => void) { listeners.add(f); return () => { listeners.delete(f); }; },
 };
 

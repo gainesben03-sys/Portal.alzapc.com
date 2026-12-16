@@ -4723,3 +4723,22 @@ li.cur .tv-mcheck { border-color: #c4583a; color: #c4583a; animation: tv-ping 1.
 .tv-prog-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--th-line); font-size: 14px; flex-wrap: wrap; }
 .tv-prog-row span:last-child { color: var(--th-muted); }
 .tv-link.danger { color: #c2362b; }
+
+/* Thrive sound bath */
+.tv-tool-i.bath { background: radial-gradient(circle at 50% 45%, #3a4a78, #17213b); }
+.tv-bath-mini { width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(231,184,132,.9); box-shadow: 0 0 0 4px rgba(231,184,132,.25), 0 0 0 8px rgba(231,184,132,.12); display: block; }
+.tv-bath-voice { display: flex; gap: 8px; align-items: center; font-size: 14px; opacity: .92; cursor: pointer; }
+.tv-bath-voice input { width: 18px; height: 18px; accent-color: #e7b884; }
+.tv-bath-stage { position: relative; width: 100%; min-height: 62vh; display: grid; place-items: center; align-content: center; gap: 22px; overflow: hidden; }
+.tv-bath-orb { width: min(46vw, 220px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 45% 40%, rgba(255,236,210,.85), rgba(231,184,132,.35) 45%, rgba(231,184,132,0) 70%); animation: tv-bath-breathe 9s ease-in-out infinite; filter: blur(.5px); }
+.tv-bath.scened .tv-bath-orb, .tv-bath .tv-scenev ~ .tv-breathe-in .tv-bath-orb { opacity: .6; }
+@keyframes tv-bath-breathe { 0%, 100% { transform: scale(.86); opacity: .75; } 50% { transform: scale(1.06); opacity: 1; } }
+.tv-bath-ring { position: absolute; top: 38%; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; border: 1.5px solid rgba(255,236,210,.7); animation: tv-bath-ring 8s ease-out forwards; pointer-events: none; }
+.tv-bath-ring.rim { border-width: 2.5px; animation-duration: 9s; }
+.tv-bath-ring.gong { left: 50% !important; border-color: rgba(231,184,132,.85); border-width: 3px; animation-duration: 9s; }
+.tv-bath-ring.chime { border-color: rgba(200,230,255,.7); width: 30px; height: 30px; margin: -15px 0 0 -15px; animation-duration: 5s; }
+@keyframes tv-bath-ring { from { transform: scale(.4); opacity: .9; } to { transform: scale(7); opacity: 0; } }
+.tv-bath-time { display: grid; justify-items: center; gap: 4px; text-align: center; position: relative; }
+.tv-bath-time b { font-size: 34px; font-weight: 300; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.tv-bath-time span { font-size: 14px; opacity: .85; }
+@media (prefers-reduced-motion: reduce) { .tv-bath-orb { animation: none; } .tv-bath-ring { animation: none; opacity: 0; } }
