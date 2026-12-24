@@ -4,13 +4,23 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { cleanSettings, EMPTY_SETTINGS, Experience, ThriveSettings } from "./thrive";
 import type { ClientConfig } from "./modules";
 
-import { thriveSig as sig, thriveToken, thriveUrl } from "./thrivetoken";
+import { previewSig, thriveSig as sig, thriveToken, thriveUrl } from "./thrivetoken";
 export { thriveToken, thriveUrl };
 
-export interface ThriveClient { id: string; name: string; accent: string; logo: string | null; on: boolean; cfg: ClientConfig }
+export interface ThriveClient { id: string; name: string; accent: string; logo: string | null; on: boolean; cfg: ClientConfig; preview?: boolean }
 
 export async function clientByThriveToken(db: SupabaseClient, token: string): Promise<ThriveClient | null> {
-  const m = /^([a-z0-9][a-z0-9-]{0,48})-([a-z0-9]{8})$/.exec(String(token || "").toLowerCase());
+  const t = String(token || "").toLowerCase();
+  const p = /^preview-([a-z0-9][a-z0-9-]{0,48})-([a-z0-9]{10})$/.exec(t);
+  if (p) {
+    // a preview link: the company's own branding over sample content, even before Thrive is on
+    if (previewSig(p[1]) !== p[2]) return null;
+    const { data } = await db.from("clients").select("id, name, config").eq("id", p[1]).maybeSingle();
+    if (!data) return null;
+    const cfg = (data.config ?? {}) as ClientConfig & Record<string, unknown>;
+    return { id: data.id, name: data.name, accent: (cfg.accent as string) || "#0d1a2e", logo: (cfg.logoEmail as string) || (cfg.logo as string) || null, on: false, cfg, preview: true };
+  }
+  const m = /^([a-z0-9][a-z0-9-]{0,48})-([a-z0-9]{8})$/.exec(t);
   if (!m || sig(m[1]) !== m[2]) return null;
   const { data } = await db.from("clients").select("id, name, config").eq("id", m[1]).maybeSingle();
   if (!data) return null;

@@ -65,10 +65,10 @@ export default function ShoutPage() {
       setDemoMode(true);
       setDemo(true);
       setInfo({
-        company: DEMO_COMPANY,
-        accent: DEMO_ACCENT,
+        company: r.company || DEMO_COMPANY,
+        accent: r.accent || DEMO_ACCENT,
         theme: (() => { try { return JSON.parse(localStorage.getItem("alza-demo-shout-theme") || "null"); } catch { return null; } })(),
-        logo: null,
+        logo: r.logo || null,
         values: DEMO_VALUES,
         month: publicTheme({ on: true }),
         sms: "+14155550123",

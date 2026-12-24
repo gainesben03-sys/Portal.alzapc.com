@@ -13,7 +13,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   try { b = await req.json(); } catch { return NextResponse.json({ ok: false }, { status: 400, headers: H }); }
   const db = admin();
   const c = await clientByThriveToken(db, token);
-  if (!c || !c.on) return NextResponse.json({ ok: false, reason: "not_found" }, { status: 404, headers: H });
+  if (!c || !c.on || c.preview) return NextResponse.json({ ok: false, reason: c?.preview ? "demo" : "not_found" }, { status: 404, headers: H });
   const brand = thriveBrand(c.name, cleanCompany(c.cfg.thrive));
   const r = await saveAction(db, { id: c.id, brand }, `${siteUrl(req)}/thrive/${encodeURIComponent(token)}`, b).catch(() => ({ ok: false, reason: "error" }));
   return NextResponse.json(r, { headers: H });

@@ -33,6 +33,11 @@ export default function ConsoleThrive() {
   const [stats, setStats] = useState<Stat[]>([]);
   const [statsReady, setStatsReady] = useState(true);
   const [tab, setTab] = useState<"library" | "schedule" | "scenes" | "run" | "coach" | "companies">("library");
+  const [previews, setPreviews] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (tab !== "companies" || !LIVE || Object.keys(previews).length) return;
+    void api<{ ok: boolean; list: { id: string; url: string }[] }>({ action: "previews" }).then((r) => r?.ok && setPreviews(Object.fromEntries(r.list.map((x) => [x.id, x.url]))));
+  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (location.hash === "#coach") setTab("coach"); }, []);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -175,9 +180,10 @@ export default function ConsoleThrive() {
             <div className="card section">
               <h2 style={{ margin: 0 }}>Companies</h2>
               <p className="small muted" style={{ margin: "4px 0 10px" }}>Turn Thrive and the monthly note on or off in each company&apos;s Features. The monthly note is off unless you turn it on, and it waits in the Outbox.</p>
+              <p className="small muted" style={{ margin: "0 0 10px" }}><b>Preview links</b> show a company its own branded Thrive before it goes live: their name, logo and colors, with sample people and content. Nothing is saved, counted or shared, and it works even while Thrive is off. It&apos;s a different link from the employee one.</p>
               <div className="scroll-x">
                 <table className="compare">
-                  <thead><tr><th>Company</th><th>Thrive</th><th>Monthly note</th><th>Employee link</th></tr></thead>
+                  <thead><tr><th>Company</th><th>Thrive</th><th>Monthly note</th><th>Employee link</th><th>Preview link</th></tr></thead>
                   <tbody>
                     {cos.map((c) => (
                       <tr key={c.id}>
@@ -185,6 +191,7 @@ export default function ConsoleThrive() {
                         <td>{c.on ? "On" : <span className="muted">Off</span>}</td>
                         <td>{c.email ? "On" : <span className="muted">Off</span>}</td>
                         <td>{c.on ? <button className="linklike small" onClick={() => navigator.clipboard?.writeText(c.url).then(() => toast.show("Link copied"), () => toast.show("Couldn't copy"))}>Copy link</button> : <span className="muted small">Turn on first</span>}</td>
+                        <td>{previews[c.id] ? <span className="row" style={{ gap: 10 }}><button className="linklike small" onClick={() => navigator.clipboard?.writeText(previews[c.id]).then(() => toast.show("Preview link copied"), () => toast.show("Couldn't copy"))}>Copy</button><a className="small" href={previews[c.id]} target="_blank" rel="noreferrer">Open ↗</a></span> : <span className="muted small">{LIVE ? "…" : "Live Hub only"}</span>}</td>
                       </tr>
                     ))}
                   </tbody>

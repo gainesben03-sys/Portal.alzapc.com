@@ -4742,3 +4742,6 @@ li.cur .tv-mcheck { border-color: #c4583a; color: #c4583a; animation: tv-ping 1.
 .tv-bath-time b { font-size: 34px; font-weight: 300; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
 .tv-bath-time span { font-size: 14px; opacity: .85; }
 @media (prefers-reduced-motion: reduce) { .tv-bath-orb { animation: none; } .tv-bath-ring { animation: none; opacity: 0; } }
+/* Thrive preview links (a company's branding over sample content) */
+.tv-preview { background: #17213b; color: #fff; font-size: 13px; text-align: center; padding: 8px 14px; line-height: 1.4; }
+.tv-preview b { color: #e7b884; }

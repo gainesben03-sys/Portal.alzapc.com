@@ -20,7 +20,7 @@ import { sound, voice } from "./thrivesound";
 import { CHALLENGES, ChallengeDef, challengeById, challengeForRead, challengeGoogle, GoalDef, goalById, goalGoogle, levelsOf, MAIN_GOALS, planDates, sessionAt, sessionsOf } from "@/lib/thrivegoals";
 
 type Company = { name: string; brand?: string; accent: string; logo: string | null };
-type Data = { company: Company; list: Experience[]; today: string; theme: Theme; featured: { from: string; id: string }[]; extras: ThriveExtras; runCoach?: RunCoach };
+type Data = { company: Company; list: Experience[]; today: string; theme: Theme; featured: { from: string; id: string }[]; extras: ThriveExtras; runCoach?: RunCoach; preview?: boolean };
 type Route =
   | { v: "home" } | { v: "move" } | { v: "reset" } | { v: "saved" } | { v: "sounds" } | { v: "challenge" } | { v: "money" } | { v: "together" } | { v: "quest" } | { v: "letgo" } | { v: "ripple" } | { v: "bath" }
   | { v: "need"; need: Need } | { v: "x"; id: string } | { v: "breathe"; pattern?: BreathId; min?: number } | { v: "goal"; id: string } | { v: "ch"; id: string } | { v: "team"; code: string } | { v: "progress"; welcome?: boolean };
@@ -121,7 +121,8 @@ const I = {
 // ---------------- the page ----------------
 
 export function ThriveView({ token }: { token: string }) {
-  const demo = !LIVE || token === "demo";
+  const preview = token.startsWith("preview-"); // a company's own branding over sample content, nothing saved
+  const demo = !LIVE || token === "demo" || preview;
   const [data, setData] = useState<Data | null>(null);
   const [missing, setMissing] = useState<"" | "off" | "bad">("");
   const [route, setRouteState] = useState<Route>({ v: "home" });
@@ -147,12 +148,17 @@ export function ThriveView({ token }: { token: string }) {
     setFavs(store.get(k("fav"), [] as string[]));
     setRecent(store.get(k("recent"), [] as string[]));
     const today = localToday();
-    if (demo) {
-      setData({ company: { name: DEMO_COMPANY, accent: DEMO_ACCENT, logo: null }, list: libraryFor(EMPTY_SETTINGS, null, today), today, theme: themeFor(EMPTY_SETTINGS, Number(today.slice(5, 7))), featured: [], extras: demoExtras(), runCoach: DEFAULT_RUN_COACH });
+    if (demo && !(preview && LIVE)) {
+      setData({ company: { name: DEMO_COMPANY, accent: DEMO_ACCENT, logo: null }, list: libraryFor(EMPTY_SETTINGS, null, today), today, theme: themeFor(EMPTY_SETTINGS, Number(today.slice(5, 7))), featured: [], extras: (() => { const x = demoExtras(); return preview && x.together ? { ...x, together: { ...x.together, shoutUrl: `/shout/${encodeURIComponent(token)}` } } : x; })(), runCoach: DEFAULT_RUN_COACH, preview });
     } else {
       fetch(`/api/thrive/${encodeURIComponent(token)}`)
         .then((r) => r.json())
-        .then((j) => (j.ok ? setData({ company: j.company, list: j.list, today: j.today, theme: j.theme, featured: j.featured ?? [], extras: j.extras ?? { co: {} }, runCoach: j.runCoach }) : setMissing(j.reason === "off" ? "off" : "bad")))
+        .then((j) => {
+          if (!j.ok) return setMissing(j.reason === "off" ? "off" : "bad");
+          // a preview gets the sample people, shoutouts and coach, with its own shoutout page
+          const extras: ThriveExtras = j.preview ? (() => { const x = demoExtras(); return { ...x, together: x.together ? { ...x.together, shoutUrl: `/shout/${encodeURIComponent(token)}` } : undefined }; })() : j.extras ?? { co: {} };
+          setData({ company: j.company, list: j.list, today: j.today, theme: j.theme, featured: j.featured ?? [], extras, runCoach: j.runCoach, preview: !!j.preview });
+        })
         .catch(() => setMissing("bad"));
       ping("visit");
     }
@@ -188,7 +194,7 @@ export function ThriveView({ token }: { token: string }) {
   const ctx: Ctx = { data, go, start, favs, toggleFav, recent, byId, k, ping, team, save, demo };
   const r = route;
   return (
-    <Shell company={data.company} route={r} go={go}>
+    <Shell company={data.company} route={r} go={go} preview={data.preview}>
       {r.v === "home" && <Home c={ctx} />}
       {r.v === "reset" && <Mind c={ctx} side="reset" />}
       {r.v === "move" && <Mind c={ctx} side="move" />}
@@ -229,7 +235,7 @@ type Ctx = {
   demo: boolean;
 };
 
-function Shell({ company, route, go, children }: { company?: Company; route?: Route; go?: (r: Route) => void; children: React.ReactNode }) {
+function Shell({ company, route, go, children, preview }: { company?: Company; route?: Route; go?: (r: Route) => void; children: React.ReactNode; preview?: boolean }) {
   const tabs: { r: Route; label: string; full: string }[] = [
     { r: { v: "home" }, label: "Home", full: "Home" },
     { r: { v: "reset" }, label: PILLAR.mind.short, full: PILLAR.mind.name },
@@ -239,6 +245,7 @@ function Shell({ company, route, go, children }: { company?: Company; route?: Ro
   const on = (t: Route) => route?.v === t.v || (t.v === "reset" && (route?.v === "move" || route?.v === "breathe" || route?.v === "sounds" || route?.v === "quest" || route?.v === "letgo" || route?.v === "ripple" || route?.v === "bath" || route?.v === "goal" || route?.v === "ch" || route?.v === "team")) || (t.v === "home" && (route?.v === "need" || route?.v === "challenge" || route?.v === "saved"));
   return (
     <div className="tv" style={company ? { ["--th-co" as string]: company.accent } : undefined}>
+      {preview && <div className="tv-preview" role="note"><b>Preview for {company?.name}.</b> Sample people and content. Try anything: nothing is saved or shared.</div>}
       <header className="tv-top">
         <button className="tv-brand" onClick={() => go?.({ v: "home" })} aria-label="Thrive home">
           {company?.logo ? <img className="tv-mark-logo" src={company.logo} alt={company.name} /> : company ? <span className="tv-mark-co">{company.brand || company.name}</span> : null}
@@ -303,7 +310,7 @@ function Home({ c }: { c: Ctx }) {
   const [tip, setTip] = useState(false);
   useEffect(() => {
     const standalone = matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone;
-    if (!standalone && !store.get(c.k("tip"), false)) setTip(true);
+    if (!standalone && !data.preview && !store.get(c.k("tip"), false)) setTip(true);
   }, [c]);
   const moveN = data.list.filter((e) => e.side === "move").length;
   const t = data.theme;

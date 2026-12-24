@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import { cleanSettings, isSceneId } from "@/lib/thrive";
 import { readThrive, thriveStats, thriveUrl, writeThrive } from "@/lib/thriveserver";
+import { previewUrl } from "@/lib/thrivetoken";
 import { teamTotals } from "@/lib/thriveteamserver";
 import { admin, caller, SERVER_LIVE, siteUrl } from "@/lib/server";
 
@@ -34,6 +35,12 @@ export async function POST(req: Request) {
   }
   if (!me.advisor) return NextResponse.json({ ok: false, reason: "forbidden" }, { status: 403 });
 
+  if (b.action === "previews") {
+    // preview links for every company: their branded Thrive with sample content, to show before going live
+    const { data } = await db.from("clients").select("id, name, config").order("name");
+    const list = (data ?? []).map((c) => ({ id: c.id as string, name: c.name as string, on: !!(c.config as { modules?: { thrive?: boolean } } | null)?.modules?.thrive, url: previewUrl(c.id as string, base) }));
+    return NextResponse.json({ ok: true, list });
+  }
   if (b.action === "list") {
     const [settings, stats, cl] = await Promise.all([readThrive(db), thriveStats(db), db.from("clients").select("id, name, config").order("name")]);
     return NextResponse.json({

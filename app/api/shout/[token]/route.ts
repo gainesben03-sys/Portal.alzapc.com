@@ -14,6 +14,8 @@ import { challengesFor, checkChainPass, shoutsSince } from "@/lib/challengeserve
 import { publicChallenge } from "@/lib/challenges";
 import { publicTheme } from "@/lib/monthly";
 import { admin, SERVER_LIVE, siteUrl } from "@/lib/server";
+import { clientByThriveToken } from "@/lib/thriveserver";
+import { cleanCompany, thriveBrand } from "@/lib/thrive";
 
 type D = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const H = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" };
@@ -26,6 +28,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   if (!SERVER_LIVE) return json({ ok: false, reason: "demo" }, 404);
   const { token } = await params;
   const db = admin();
+  if (token.startsWith("preview-")) {
+    // a Thrive preview: the demo wall and sample people, under the company's own name and colors
+    const pc = await clientByThriveToken(db, token);
+    if (pc?.preview) return json({ ok: false, reason: "demo", company: thriveBrand(pc.name, cleanCompany(pc.cfg.thrive)), accent: pc.accent, logo: pc.logo }, 404);
+  }
   const c = await clientByToken(db, token);
   if (!c) return json({ ok: false, reason: "not_found" }, 404);
   const u = new URL(req.url);
