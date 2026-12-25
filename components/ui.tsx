@@ -107,13 +107,15 @@ export function takeReturnPath(v: { kind: string; clientId?: string }): string |
 }
 
 export function useGuard(kind: "advisor" | "client", clientId?: string) {
-  const { ready, viewer, preview } = useStore();
+  const { ready, viewer, preview, switchClient } = useStore();
   const router = useRouter();
   const ok =
     !!viewer &&
     (viewer.kind === "advisor" || (kind === "client" && viewer.kind === "client" && viewer.clientId === clientId));
   useEffect(() => {
     if (!ready || ok) return;
+    // on more than one company's team: switch to this one instead of bouncing to the first
+    if (kind === "client" && clientId && viewer?.kind === "client" && !preview && switchClient(clientId)) return;
     // signed out (e.g. a link from an email on a new device): remember where they were going, so sign-in lands them there
     if (!viewer && !preview) {
       try {
@@ -122,7 +124,7 @@ export function useGuard(kind: "advisor" | "client", clientId?: string) {
     }
     // while previewing as a client, anything outside their People Hub goes to their home page
     router.replace(preview ? (preview.access === "hiring" ? `/c/${preview.clientId}/recruiting` : `/c/${preview.clientId}`) : "/");
-  }, [ready, ok, router, preview, viewer]);
+  }, [ready, ok, router, preview, viewer, kind, clientId, switchClient]);
   return ready && ok;
 }
 

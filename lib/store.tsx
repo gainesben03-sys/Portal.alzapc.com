@@ -28,6 +28,8 @@ interface Store extends State {
   saving: boolean;
   saveError: string | null;
   setViewer: (v: Viewer | null) => void;
+  /** For someone on more than one company's team: open that company. False if they aren't on it. */
+  switchClient: (clientId: string) => boolean;
   setRules: (r: Rules) => void;
   update: (id: string, patch: Partial<Action>, log: string) => void;
   patch: (p: Partial<State>) => void;
@@ -74,6 +76,18 @@ const Ctx = createContext<Store | null>(null);
 const KEY = "alza-portal-demo-v24";
 export const PENDING_INVITE = "alza-pending-invite";
 
+/** The company in the address bar, or in the page sign-in is about to return to. */
+function clientFromPath(): string | null {
+  try {
+    const at = (p: string) => p.match(/^\/c\/([^/?#]+)/)?.[1] ?? null;
+    const here = at(window.location.pathname);
+    if (here) return here;
+    const r = JSON.parse(localStorage.getItem("alza-return-to") || "null") as { path?: string } | null;
+    return r?.path ? at(r.path) : null;
+  } catch {
+    return null;
+  }
+}
 type Who = { email: string; advisor: boolean; memberships: { clientId: string; name: string; role: string; access: string }[] };
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -175,7 +189,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setViewerState({ kind: "advisor" });
       setNoAccess(null);
     } else if (w.memberships.length) {
-      const m = w.memberships[0];
+      // someone on more than one company's team opens the company the link or page is about
+      const m = w.memberships.find((x) => x.clientId === clientFromPath()) ?? w.memberships[0];
       setViewerState({ kind: "client", clientId: m.clientId, person: { name: m.name, role: m.role, email: w.email } });
       setNoAccess(null);
     } else {
@@ -284,6 +299,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const switchClient = useCallback((clientId: string) => {
+    const w = whoRef.current;
+    const m = w?.memberships.find((x) => x.clientId === clientId);
+    if (!w || w.advisor || !m) return false;
+    setViewerState({ kind: "client", clientId: m.clientId, person: { name: m.name, role: m.role, email: w.email } });
+    return true;
+  }, []);
+
   const previewing = !!preview && viewer?.kind === "advisor";
   useEffect(() => {
     guardWrites(previewing);
@@ -325,6 +348,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       saving,
       saveError,
       setViewer,
+      switchClient,
       getClient,
       setRules: (rules) => setState((s) => ({ ...s, rules })),
       patch: (p) => setState((s) => (p.actions ? stepsFromTasks({ ...s, ...p }) : { ...s, ...p })),
@@ -427,6 +451,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         saving: false,
         saveError: null,
         setViewer: () => setPreview(null),
+        switchClient: () => false,
         getClient,
         setRules: blocked,
         patch: blocked,
@@ -444,7 +469,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     return main;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, viewer, state, noAccess, saving, saveError, setViewer, load, preview, previewing, setPreview]);
+  }, [ready, viewer, state, noAccess, saving, saveError, setViewer, switchClient, load, preview, previewing, setPreview]);
 
   return (
     <Ctx.Provider value={value}>
