@@ -61,7 +61,7 @@ export async function GET(req: Request) {
     const v = await voiceId();
     const r = await speak("Breathe in.", v);
     const detail = r && !r.ok ? (await r.text().catch(() => "")).slice(0, 300) : "";
-    return NextResponse.json({ key: true, voice: v, elevenlabs: r ? r.status : "unreachable", ok: !!r?.ok, detail: detail || undefined }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ key: true, keyEndsWith: KEY().slice(-4), voice: v, elevenlabs: r ? r.status : "unreachable", ok: !!r?.ok, detail: detail || undefined }, { headers: { "Cache-Control": "no-store" } });
   }
   if (check) return NextResponse.json({ ok: !!KEY(), voice: KEY() ? await voiceId() : undefined }, { headers: { "Cache-Control": "no-store" } });
   if (!KEY()) return NextResponse.json({ ok: false, reason: "not_configured" }, { status: 404 });
